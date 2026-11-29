@@ -65,9 +65,9 @@ var ZONES = [
   { x: 1170, y: 730, w: 270, h: 570, type: 2, name: 'Covil dos Tigres' }
 ];
 var BT = [
-  { name: 'Urso pardo', hp: 20, drop: 2, val: 5, L: 21, W: 13, n: 7, aggro: 140, dmg: 8.8, cd: 1.5, spd: 100, ol: '#24140a', claw: '#e8d9c4',
+  { name: 'Urso pardo', vuln: 1.5, hp: 20, drop: 2, val: 5, L: 21, W: 13, n: 7, aggro: 140, dmg: 8.8, cd: 1.5, spd: 100, ol: '#24140a', claw: '#e8d9c4',
     pal: ['#4f321a', '#62401f', '#755027', '#88602f', '#9b7038'], leg: '#4a2e17', snout: '#c9a27a', ear: '#d9a0a0' },
-  { name: 'Urso polar', hp: 70, drop: 3, val: 14, L: 27, W: 16, n: 7, aggro: 165, dmg: 12.1, cd: 1.5, spd: 112, ol: '#34456a', claw: '#8f9db5',
+  { name: 'Urso polar', vuln: 1.5, hp: 70, drop: 3, val: 14, L: 27, W: 16, n: 7, aggro: 165, dmg: 12.1, cd: 1.5, spd: 112, ol: '#34456a', claw: '#8f9db5',
     pal: ['#a2b5cb', '#b4c5d9', '#c7d5e6', '#dce6f1', '#f5f9fd'], leg: '#98abc1', snout: '#ffffff', ear: '#e8c9cf' },
   { name: 'Tigre-dentes-de-sabre', cat: true, pounce: true, pr: 120, hp: 260, drop: 4, val: 40, L: 34, W: 12, n: 6, aggro: 235, dmg: 32, cd: 1.7, spd: 138, ol: '#2a1406', claw: '#fff6e0',
     pal: ['#a85a18', '#c06f20', '#d68629', '#e59b38', '#f2b455'], leg: '#d98a2e', snout: '#fff1d0', ear: '#f0a860' }
@@ -91,6 +91,7 @@ var PADS = [
   { id: 'hunter2', name: 'Caçador 2', max: 1, base: 400, mul: 1, x: 790, y: 740 },
   { id: 'hunter3', name: 'Caçador 3', max: 1, base: 900, mul: 1, x: 790, y: 910 },
   { id: 'cashier', name: 'Caixa', max: 1, base: 250, mul: 1, x: 1040, y: 560 },
+  { id: 'cash2', name: 'Caixa Rápido', max: 3, base: 400, mul: 1.8, x: 1040, y: 655 },
   { id: 'z3', name: 'Covil dos Tigres', max: 1, base: 1500, mul: 1, x: 1040, y: 750 },
   { id: 'grill', name: 'Churrasqueira', max: GRILL_LV, base: 100, mul: 1.8, x: 450, y: 470 },
   { id: 'w0', name: 'Machado de Pedra', max: 1, base: 0, mul: 1, kind: 'w', wi: 0, x: 450, y: 1170 },
@@ -116,7 +117,7 @@ var cv = document.getElementById('c'), ctx = cv.getContext('2d');
 var vw = 800, vh = 600, dpr = 1, Z = 1;
 
 /* ---------- estado ---------- */
-var G = { money: 0, lv: { cap: 0, dmg: 0, spd: 0, hunter: 0, hunter2: 0, hunter3: 0, train: 0, w0: 1, w1: 0, w2: 0, w3: 0, w4: 0, w5: 0, cashier: 0, z2: 0, z3: 0, hp: 0, grill: 0 }, eq: 0, psold: 0, paid: {}, cashAmt: 0,
+var G = { money: 0, lv: { cap: 0, dmg: 0, spd: 0, hunter: 0, hunter2: 0, hunter3: 0, train: 0, w0: 1, w1: 0, w2: 0, w3: 0, w4: 0, w5: 0, cashier: 0, cash2: 0, z2: 0, z3: 0, hp: 0, grill: 0 }, eq: 0, psold: 0, paid: {}, cashAmt: 0,
   stock: [], inflight: 0, raw: [], rawFly: 0, cooking: [], ck: 0, sold: 0, collected: 0, cooked: 0 };
 var P = { x: 780, y: 650, vx: 0, vy: 0, fx: 0, fy: 1, atk: 0, swing: 0, carry: [], dep: 0, fullT: 0, ph: 0, mv: 0, lx: 780, ly: 650, tx: 0, ty: 0, rad: 13, hp: 100, hurt: 0, down: 0, cmb: 99, dw: 0, dwId: '', eff: 0 };
 function mkHunter(i) {
@@ -181,6 +182,7 @@ function needs(p) {
       if (t >= 4 && L.z2 < 1) o.push('Área Polares');
       if (t >= 5 && L.z3 < 1) o.push('Covil dos Tigres');
       break;
+    case 'cash2': if (L.cashier < 1) o.push('Caixa NPC'); break;
     case 'cashier': if (G.psold < 10) o.push('10 vendas (' + G.psold + '/10)'); break;
     case 'hunter2': if (L.z2 < 1) o.push('Área Polares'); break;
     case 'hunter3': if (L.z3 < 1) o.push('Covil dos Tigres'); break;
@@ -497,6 +499,7 @@ function hHpMax() { return 90 + 12 * G.lv.train; }
 function zoneHas(z, o) { var Zn = ZONES[z]; return o.x > Zn.x && o.x < Zn.x + Zn.w && o.y > Zn.y && o.y < Zn.y + Zn.h; }
 function validTarget(b, o) { return o.down <= 0 && !inCamp(o.x, o.y, 0) && zoneHas(b.z, o); }
 function hitBear(b, dmg, by) {
+  dmg *= BT[b.type].vuln || 1;
   b.hp -= dmg; b.hit = 0.15;
   addText(b.x + rnd(-8, 8), b.y, '-' + Math.round(dmg), '#ffe14d', 19);
   fxs.push({ x: b.x, y: b.y, t: 0, c: 0 });
@@ -706,6 +709,7 @@ function updGrill(dt) {
 }
 var SLOT_STEP = 40;
 function slotPos(i) { return { x: SLOT0.x, y: SLOT0.y + i * SLOT_STEP }; }
+function cashT() { return 0.9 - 0.17 * G.lv.cash2; }
 function qMax() { return QMAX_BASE + G.lv.grill; }
 function flowMul() { return 1 + 0.15 * G.lv.grill + 0.1 * (G.lv.z2 > 0 ? 1 : 0) + 0.1 * (G.lv.z3 > 0 ? 1 : 0) + 0.1 * (G.lv.cashier > 0 ? 1 : 0); }
 function pickWant() {
@@ -752,15 +756,15 @@ function updCustomers(dt) {
           var seller = G.lv.cashier > 0 || (P.down <= 0 && rdist(P, RCOUNTER) <= USE_S);
           if (G.stock.length > 0 && seller) {
             c.t += dt; c.wait = 0;
-            if (G.lv.cashier > 0) { CASHIER.fx = 0; CASHIER.fy = 1; if (CASHIER.srv <= 0 && c.t < 0.5) CASHIER.srv = 0.55; }
-            if (c.t >= (G.lv.cashier ? 0.9 : 1.2)) {
+            if (G.lv.cashier > 0) { CASHIER.fx = 0; CASHIER.fy = 1; if (CASHIER.srv <= 0 && c.t < 0.5) CASHIER.srv = Math.min(0.55, cashT() * 0.6); }
+            if (c.t >= (G.lv.cashier ? cashT() : 1.2)) {
               var r = serve(c);
               G.sold++; if (!(G.lv.cashier > 0)) G.psold++;
               G.cashAmt += r.sum;
               var sx0 = G.lv.cashier ? CASHIER.x : CT.x + CT.w / 2, sy0 = G.lv.cashier ? CASHIER.y : CT.y + CT.d / 2;
               flies.push({ k: 'give', sx: sx0, sy: sy0, sz: 36, tx: c.x, ty: c.y, tz: 34, t: 0, dur: 0.35, v: r.first });
               flies.push({ k: 'note', sx: c.x, sy: c.y, sz: 34, tx: CASH.x, ty: CASH.y, tz: 26, t: -0.2, dur: 0.55 });
-              if (G.lv.cashier) CASHIER.srv = 0.6;
+              if (G.lv.cashier) CASHIER.srv = Math.min(0.6, cashT() * 0.65);
               addText(CASH.x, CASH.y, '+$' + r.sum, '#b9f6ca', 19);
               queue.shift(); c.st = 'leave'; c.wi = 0;
             }
@@ -1769,6 +1773,10 @@ function padIcon(id, X, Y) {
     circ(X, Y + 1, 9, '#ffd9b5', 'rgba(120,80,50,.4)', 0.8); circ(X - 3, Y, 1.2, '#222'); circ(X + 3, Y, 1.2, '#222');
     ctx.beginPath(); ctx.arc(X, Y - 1, 10, Math.PI, 0); ctx.closePath(); ctx.fillStyle = '#1f7a43'; ctx.fill();
     ell(X + 7, Y - 1, 8, 2.4, 0, '#1f7a43'); rr(X - 11, Y + 9, 22, 5, 2, '#2e9e5a');
+  } else if (id === 'cash2') {
+    circ(X, Y, 13, '#ffd54a', '#a87400', 1.6); circ(X, Y, 8.5, '#ffe58a', 'rgba(168,116,0,.6)', 1);
+    ctx.font = '800 13px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#8a5b00'; ctx.fillText('$', X, Y + 0.5);
+    seg(X + 11, Y - 15, X + 19, Y - 15, '#ffffff', 2); seg(X + 13, Y - 11, X + 21, Y - 11, '#ffffff', 2);
   } else if (id === 'hp') {
     heartPath(X, Y + 1, 1.05); ctx.fillStyle = rg(X - 4, Y - 6, 1, X, Y, 16, [[0, '#ff8a96'], [1, '#d3263f']]); ctx.fill(); ctx.strokeStyle = '#7a1020'; ctx.lineWidth = 1.5; ctx.stroke();
     ell(X - 5, Y - 5, 3, 1.8, -0.6, 'rgba(255,255,255,.7)');
