@@ -2094,6 +2094,7 @@ function drawHUD() {
   rr(52, 76, 126, 14, 7, '#1b2636', 'rgba(255,255,255,.5)', 1);
   if (f > 0) rr(53, 77, 124 * f, 12, 6, f > 0.5 ? '#43d05a' : (f > 0.25 ? '#f6c524' : '#ef5350'));
   txt(Math.ceil(P.hp) + '/' + mx, 115, 83.5, 11, '#ffffff');
+  var narrow = vh > vw || vw < 640, msgBottom = 0;
   var msg = [touchUI ? 'Arraste o dedo na tela para andar.' : 'Use setas/WASD (ou arraste) para andar.', 'Chegue perto dos ursos: você ataca sozinho! Eles revidam.', 'Leve os bifes até a churrasqueira.', 'Fique no balcão (zona tracejada) para vender aos clientes.', 'Pegue o dinheiro no caixa.', 'Fique parado 2s sobre uma zona de compra para melhorar.', ''][tut];
   if (msg) {
     var fs = Math.min(17, Math.max(13, vw / 26)), lines = [], cur = '', ws = msg.split(' '), wi, maxw = vw - 40, tw = 0;
@@ -2104,19 +2105,20 @@ function drawHUD() {
     }
     lines.push(cur);
     for (wi = 0; wi < lines.length; wi++) tw = Math.max(tw, ctx.measureText(lines[wi]).width);
-    var w = Math.min(vw - 20, tw + 40), mh = 22 + lines.length * (fs + 5), my = vw < 420 ? 130 : 14;
+    var w = Math.min(vw - 20, tw + 40), mh = 22 + lines.length * (fs + 5), my = narrow ? 130 : 14;
+    msgBottom = my + mh;
     rr(vw / 2 - w / 2, my, w, mh, 19, 'rgba(20,30,50,.65)');
     for (wi = 0; wi < lines.length; wi++) txt(lines[wi], vw / 2, my + 12 + fs / 2 + wi * (fs + 5), fs, '#ffffff');
   }
   if (hintSell && !msg) {
-    var hy = vw < 420 ? 130 : 14;
+    var hy = narrow ? 130 : 14;
     rr(vw / 2 - 120, hy, 240, 34, 17, 'rgba(20,30,50,.7)');
     txt('Vá ao balcão para vender', vw / 2, hy + 17, 17, '#ffe082');
   }
   if (banner > 0) {
-    rr(vw / 2 - 130, vw < 420 ? 180 : 64, 260, 46, 16, 'rgba(190,45,45,.88)', '#ffffff', 2);
-    var by = vw < 420 ? 116 : 0;
-    txt('Você desmaiou!', vw / 2, 81 + by, 22, '#ffffff'); txt('Voltando ao acampamento...', vw / 2, 100 + by, 12, '#ffe0e0');
+    var bay = narrow ? Math.max(180, msgBottom + 8) : 64;
+    rr(vw / 2 - 130, bay, 260, 46, 16, 'rgba(190,45,45,.88)', '#ffffff', 2);
+    txt('Você desmaiou!', vw / 2, bay + 17, 22, '#ffffff'); txt('Voltando ao acampamento...', vw / 2, bay + 36, 12, '#ffe0e0');
   }
   ctx.restore();
   rr(-10, vh - 36 - sB, vw + 20, 46 + sB, 0, '#1f78d8'); ctx.fillStyle = '#58a8f5'; ctx.fillRect(0, vh - 36 - sB, vw, 3);
@@ -2179,9 +2181,7 @@ window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', function () { setTimeout(resize, 150); });
 if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
 ['gesturestart', 'gesturechange', 'gestureend', 'contextmenu', 'dblclick'].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); }); });
-document.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
-var lastTap = 0;
-document.addEventListener('touchend', function (e) { var n = Date.now(); if (n - lastTap < 350) e.preventDefault(); lastTap = n; }, { passive: false });
+document.addEventListener('touchmove', function (e) { if (!(e.target.closest && e.target.closest('#modal'))) e.preventDefault(); }, { passive: false });
 window.addEventListener('pagehide', function () { save(); joy.on = false; keys = {}; });
 window.addEventListener('beforeunload', save);
 document.addEventListener('visibilitychange', function () { if (document.hidden) save(); });
