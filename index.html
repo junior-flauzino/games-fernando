@@ -98,6 +98,7 @@ var WEAPONS = [
 ];
 var PADS = [
   { id: 'dmg', name: 'Afiar', max: 6, base: 60, mul: 1.9, x: 450, y: 640 },
+  { id: 'mun', name: 'Munição', max: 6, base: 60, mul: 1.9, gun: true, x: 1000, y: 1250 },
   { id: 'hp', name: 'Armadura', max: 5, base: 70, mul: 1.7, x: 450, y: 810 },
   { id: 'cap', name: 'Mochila', max: 4, base: 40, mul: 1.8, x: 450, y: 980 },
   { id: 'z2', name: 'Área Polares', max: 1, base: 400, mul: 1, x: 620, y: 460 },
@@ -135,7 +136,7 @@ var cv = document.getElementById('c'), ctx = cv.getContext('2d');
 var vw = 800, vh = 600, dpr = 1, Z = 1;
 
 /* ---------- estado ---------- */
-var G = { money: 0, lv: { cap: 0, dmg: 0, spd: 0, hunter: 0, hunter2: 0, hunter3: 0, train: 0, w0: 1, w1: 0, w2: 0, w3: 0, w4: 0, w5: 0, cashier: 0, cash2: 0, z2: 0, z3: 0, hp: 0, grill: 0, forest: 0 }, eq: 0, psold: 0, paid: {}, cashAmt: 0,
+var G = { money: 0, lv: { cap: 0, dmg: 0, spd: 0, hunter: 0, hunter2: 0, hunter3: 0, train: 0, w0: 1, w1: 0, w2: 0, w3: 0, w4: 0, w5: 0, cashier: 0, cash2: 0, z2: 0, z3: 0, hp: 0, grill: 0, forest: 0, mun: 0 }, eq: 0, psold: 0, paid: {}, cashAmt: 0,
   stock: [], inflight: 0, raw: [], rawFly: 0, cooking: [], ck: 0, sold: 0, collected: 0, cooked: 0 };
 var P = { x: 780, y: 650, vx: 0, vy: 0, fx: 0, fy: 1, atk: 0, swing: 0, carry: [], dep: 0, fullT: 0, ph: 0, mv: 0, lx: 780, ly: 650, tx: 0, ty: 0, rad: 13, hp: 100, hurt: 0, down: 0, cmb: 99, dw: 0, dwId: '', eff: 0, web: 0, webCd: 0 };
 function mkHunter(i) {
@@ -175,6 +176,11 @@ function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
 function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
 function mkRng(s) { return function () { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
 function mtype(v) { return v >= VAL[3] ? 3 : (v >= VAL[2] ? 2 : (v >= VAL[1] ? 1 : 0)); }
+/* o mapa tem arma de fogo se alguma zona de arma de fogo esta no arsenal dele; a Munição só existe onde há arma de fogo */
+function mapHasGun(sc) { for (var i = 0; i < PADS.length; i++) if (PADS[i].kind === 'w' && WEAPONS[PADS[i].wi].type === 'gun' && padScene(PADS[i]) === sc) return true; return false; }
+function padOn(p) { return !p.gun || mapHasGun(padScene(p)); }
+function gunIdx() { var o = []; for (var i = 0; i < WEAPONS.length; i++) if (WEAPONS[i].type === 'gun') o.push(i); return o; }
+function nGunsOwned() { var g = gunIdx(), n = 0; for (var i = 0; i < g.length; i++) if (owned(g[i])) n++; return n; }
 function owned(i) { return G.lv['w' + i] > 0; }
 function bestW() { for (var i = WEAPONS.length - 1; i > 0; i--) if (owned(i)) return i; return 0; }
 function setWeapon(i) { for (var k = 0; k <= i; k++) G.lv['w' + k] = 1; G.eq = i; }
@@ -192,6 +198,10 @@ function needs(p) {
     case 'hp': if (lv >= 1 && L.cap < lv) o.push('Mochila ' + lv); break;
     case 'spd': if (lv >= 2 && L.dmg < lv - 1) o.push('Afiar ' + (lv - 1)); break;
     case 'dmg': t = Math.floor(lv / 2); if (bestW() < t) o.push(WEAPONS[t].name); break;
+    case 'mun':
+      t = gunIdx(); n = Math.ceil((lv + 1) * t.length / p.max);
+      if (nGunsOwned() < n) o.push(WEAPONS[t[Math.min(t.length, n) - 1]].name);
+      break;
     case 'z2': if (L.cap < 2) o.push('Mochila 2'); if (L.hp < 1) o.push('Armadura 1'); if (L.hunter < 1) o.push('Caçador 1'); break;
     case 'z3': if (L.z2 < 1) o.push('Área Polares'); if (L.hp < 3) o.push('Armadura 3'); if (L.train < 2) o.push('Treino 2'); if (L.cashier < 1) o.push('Caixa NPC'); break;
     case 'grill':
@@ -213,7 +223,7 @@ function needs(p) {
     case 'forest':
       for (t = 0; t < PADS.length; t++) {
         n = PADS[t];
-        if (n.sc || n.id === 'forest') continue;
+        if (n.sc || n.gun || n.id === 'forest') continue;
         if (n.kind === 'w' ? L[n.id] < 1 : L[n.id] < n.max) o.push(n.name + (n.max > 1 ? ' ' + n.max : ''));
       }
       if (o.length > 2) o = ['tudo no MÁX', 'faltam ' + o.length];
@@ -242,7 +252,8 @@ function padMode(p) {
 }
 function capMax() { return 8 + 4 * G.lv.cap; }
 function curW() { return WEAPONS[Math.max(0, Math.min(WEAPONS.length - 1, G.eq | 0))]; }
-function pDmg() { return curW().dmg * (1 + 0.35 * G.lv.dmg); }
+function wUp(w) { return w.type === 'gun' ? G.lv.mun : G.lv.dmg; }
+function pDmg() { var w = curW(); return w.dmg * (1 + 0.35 * wUp(w)); }
 function pCd() { return curW().cd; }
 function pRange() { return curW().range; }
 function grillMax() { return GRILL_MAX + 8 * G.lv.grill; }
@@ -958,7 +969,7 @@ function updPads(dt) {
   var cur = null, mode = '', j, q, m;
   for (j = 0; j < PADS.length; j++) {
     q = PADS[j]; m = padMode(q);
-    if (!m || padScene(q) !== (inForest() ? 1 : 0)) continue;
+    if (!m || !padOn(q) || padScene(q) !== (inForest() ? 1 : 0)) continue;
     if (P.down <= 0 && Math.abs(P.x - q.x) < PAD_H + 4 && Math.abs(P.y - q.y) < PAD_H + 4) { cur = q; mode = m; break; }
   }
   if (cur && P.eff < 18) {
@@ -1951,6 +1962,8 @@ function padIcon(id, X, Y) {
     rr(X - 13, Y + 2, 26, 10, 3, lg(0, Y + 2, 0, Y + 12, [[0, '#b9b2a6'], [1, '#7b756b']]), '#4a453d', 1.2);
     seg(X - 6, Y - 11, X + 7, Y + 3, '#cfd8dc', 4); seg(X - 6, Y - 11, X + 7, Y + 3, '#546e7a', 1.2);
     starPath(X + 8, Y - 8, 6, 2.4, 4); ctx.fillStyle = '#ffe14d'; ctx.fill(); ctx.strokeStyle = '#b8860b'; ctx.lineWidth = 0.9; ctx.stroke();
+  } else if (id === 'mun') {
+    for (var bi = 0; bi < 3; bi++) { rr(X - 12 + bi * 9, Y - 4, 6, 15, 2, lg(0, Y - 4, 0, Y + 11, [[0, '#f2c14e'], [1, '#b8860b']]), '#6b4d00', 1); ctx.beginPath(); ctx.moveTo(X - 12 + bi * 9, Y - 4); ctx.quadraticCurveTo(X - 9 + bi * 9, Y - 14, X - 6 + bi * 9, Y - 4); ctx.closePath(); ctx.fillStyle = '#b0693a'; ctx.fill(); ctx.strokeStyle = '#5a3210'; ctx.lineWidth = 1; ctx.stroke(); }
   } else if (id === 'train') {
     circ(X, Y, 13, '#ffffff', '#c62828', 1.6); circ(X, Y, 9, '#ef5350', '#c62828', 1); circ(X, Y, 5, '#ffffff', '#c62828', 1); circ(X, Y, 2, '#c62828');
     seg(X + 2, Y - 2, X + 13, Y - 13, '#7a4c22', 2.2); ctx.beginPath(); ctx.moveTo(X + 13, Y - 13); ctx.lineTo(X + 8, Y - 14); ctx.lineTo(X + 14, Y - 8); ctx.closePath(); ctx.fillStyle = '#eceff1'; ctx.fill();
@@ -2200,7 +2213,7 @@ function drawForestBase() {
 function drawGround() {
   var inF = inForest(), fl = inF ? 1 : 0;
   if (inF) drawForestBase(); else drawCampBase();
-  for (var pi = 0; pi < PADS.length; pi++) if (padScene(PADS[pi]) === fl) drawPadFlat(PADS[pi]);
+  for (var pi = 0; pi < PADS.length; pi++) if (padOn(PADS[pi]) && padScene(PADS[pi]) === fl) drawPadFlat(PADS[pi]);
   var i;
   for (i = 0; i < meats.length; i++) {
     var m = meats[i];
@@ -2303,7 +2316,7 @@ function drawShot(s) {
 }
 function drawOverlay() {
   var i, q, inF = inForest(), fl = inF ? 1 : 0;
-  for (i = 0; i < PADS.length; i++) if (padScene(PADS[i]) === fl) drawPadTop(PADS[i]);
+  for (i = 0; i < PADS.length; i++) if (padOn(PADS[i]) && padScene(PADS[i]) === fl) drawPadTop(PADS[i]);
   for (i = 0; i < smoke.length && !inF; i++) {
     var s = smoke[i]; q = p3(s.x, s.y, 26 + s.t * 38);
     ctx.globalAlpha = Math.max(0, 0.5 - s.t * 0.45); circ(q[0] + Math.sin(s.t * 5) * 3, q[1], 4 + s.t * 7, '#d8dde3'); ctx.globalAlpha = 1;
@@ -2378,7 +2391,7 @@ function drawHUD() {
   var cap = capMax(), full = P.carry.length >= cap, mx = pHpMax(), f = Math.max(0, P.hp / mx);
   ctx.save(); ctx.translate(0, sT);
   rr(12, 12, 176, 112, 14, 'rgba(25,45,75,.62)');
-  txt(curW().name + (G.lv.dmg ? ' +' + G.lv.dmg : ''), 24, 108, 12, '#ffe9a8', 'left');
+  txt(curW().name + (wUp(curW()) ? ' +' + wUp(curW()) : ''), 24, 108, 12, '#ffe9a8', 'left');
   billDraw(34, 31, 1.15);
   txt(String(Math.floor(G.money)), 54, 31, 23, '#fff176', 'left');
   steakDraw(34, 58, 0, 1.1);
@@ -2493,7 +2506,7 @@ resize(); initWorld(); makeBears(); load();
 P.hp = pHpMax(); for (var hi0 = 0; hi0 < HUNTERS.length; hi0++) HUNTERS[hi0].hp = hHpMax();
 snowTex = bakeSnow(); campTex = bakeCamp();
 cam.x = px(P.x, P.y); cam.y = py(P.x, P.y) - 20;
-window.__dbg = { cookSlots: cookSlots, cookT: cookT, grillMax: grillMax, SLOT_STEP: SLOT_STEP, zoneHas: zoneHas, tigerBody: tigerBody, setWeapon: setWeapon, padMode: padMode, needs: needs, qMax: qMax, flowMul: flowMul, mtype: mtype, VAL: VAL, owned: owned, bestW: bestW, nHunters: nHunters, serve: serve, STEAKP: STEAKP, ARSEGS: ARSEGS, ENTER: ENTER, LEAVE: LEAVE, SLOT0: SLOT0, slotPos: slotPos, spCache: spCache, flies: flies, hunterZone: hunterZone, STY_HS: STY_HS, UNLOAD: UNLOAD, HUNTERS: HUNTERS, WEAPONS: WEAPONS, CASHIER: CASHIER, shots: shots, RSELL: RCOUNTER, USE_S: USE_S, BEAR_MIN: BEAR_MIN, aliveZ: aliveZ, hunterOn: hunterOn, hCap: hCap, curW: curW, padLock: padLock, hint: function () { return hintSell; }, G: G, P: P, HUNTER: HUNTER, cam: cam, bears: bears, meats: meats, queue: queue, customers: customers, PADS: PADS, ZONES: ZONES, ALLSEGS: ALLSEGS, COLS: COLS, rdist: rdist, freeAt: freeAt, pushOut: pushOut, RGRILL: RGRILL, RDESK: RDESK, RCOUNTER: RCOUNTER, USE_D: USE_D, PAD_H: PAD_H, DWELL: DWELL, BT: BT, inCamp: inCamp, hurt: hurt, shk: shk, pHpMax: pHpMax, hHpMax: hHpMax, spCount: function () { return spCount; }, spCache: spCache, statics2: statics, customers2: customers, banner: function () { return banner; }, GATES: GATES, SEGS: SEGS, statics: statics,
+window.__dbg = { mapHasGun: mapHasGun, padOn: padOn, pDmg: pDmg, cookSlots: cookSlots, cookT: cookT, grillMax: grillMax, SLOT_STEP: SLOT_STEP, zoneHas: zoneHas, tigerBody: tigerBody, setWeapon: setWeapon, padMode: padMode, needs: needs, qMax: qMax, flowMul: flowMul, mtype: mtype, VAL: VAL, owned: owned, bestW: bestW, nHunters: nHunters, serve: serve, STEAKP: STEAKP, ARSEGS: ARSEGS, ENTER: ENTER, LEAVE: LEAVE, SLOT0: SLOT0, slotPos: slotPos, spCache: spCache, flies: flies, hunterZone: hunterZone, STY_HS: STY_HS, UNLOAD: UNLOAD, HUNTERS: HUNTERS, WEAPONS: WEAPONS, CASHIER: CASHIER, shots: shots, RSELL: RCOUNTER, USE_S: USE_S, BEAR_MIN: BEAR_MIN, aliveZ: aliveZ, hunterOn: hunterOn, hCap: hCap, curW: curW, padLock: padLock, hint: function () { return hintSell; }, G: G, P: P, HUNTER: HUNTER, cam: cam, bears: bears, meats: meats, queue: queue, customers: customers, PADS: PADS, ZONES: ZONES, ALLSEGS: ALLSEGS, COLS: COLS, rdist: rdist, freeAt: freeAt, pushOut: pushOut, RGRILL: RGRILL, RDESK: RDESK, RCOUNTER: RCOUNTER, USE_D: USE_D, PAD_H: PAD_H, DWELL: DWELL, BT: BT, inCamp: inCamp, hurt: hurt, shk: shk, pHpMax: pHpMax, hHpMax: hHpMax, spCount: function () { return spCount; }, spCache: spCache, statics2: statics, customers2: customers, banner: function () { return banner; }, GATES: GATES, SEGS: SEGS, statics: statics,
   inForest: inForest, travel: travel, pSpeedNow: pSpeedNow, applyWeb: applyWeb, webs: webs, inSwamp: inSwamp, load: load, FSPAWN: FSPAWN, fstatics: fstatics, updPads: updPads, pSpeed: pSpeed,
   update: update, draw: draw, frame: frame, save: save, keys: keys, joy: joy, navTarget: navTarget, capMax: capMax, cost: cost, zoneOpen: zoneOpen,
   consts: { WW: WW, WH: WH, CX0: CX0, CY0: CY0, CX1: CX1, CY1: CY1, STOCK_MAX: STOCK_MAX, GRILL_MAX: GRILL_MAX, FENCE_T: FENCE_T },
