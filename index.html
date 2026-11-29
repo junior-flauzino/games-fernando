@@ -71,7 +71,7 @@ var ZONES = [
 ];
 var FSPLIT = 1600, FX0 = 1700, FY0 = 100, FX1 = 3100, FY1 = 1500;   /* limites da Floresta */
 var FSPAWN = { x: 1870, y: 700 }, CAMP_BACK = { x: 1040, y: 990 };   /* chegada na floresta / volta ao acampamento */
-var SWAMP_Z = 5, SWAMP_MUL = 0.45, WEB_STUN = 1, WEB_IMM = 3;        /* pantano: 45% da velocidade; teia: 1s presa + 3s de imunidade */
+var SWAMP_Z = 5, SWAMP_MUL = 0.7, WEB_STUN = 1, WEB_IMM = 3;        /* pantano: 70% da velocidade; teia: 1s presa + 3s de imunidade */
 var BT = [
   { name: 'Urso pardo', hp: 20, drop: 2, val: 5, L: 21, W: 13, n: 7, aggro: 140, dmg: 11, cd: 1.5, spd: 100, ol: '#24140a', claw: '#e8d9c4',
     pal: ['#4f321a', '#62401f', '#755027', '#88602f', '#9b7038'], leg: '#4a2e17', snout: '#c9a27a', ear: '#d9a0a0' },
@@ -79,26 +79,34 @@ var BT = [
     pal: ['#a2b5cb', '#b4c5d9', '#c7d5e6', '#dce6f1', '#f5f9fd'], leg: '#98abc1', snout: '#ffffff', ear: '#e8c9cf' },
   { name: 'Tigre-dentes-de-sabre', cat: true, pounce: true, pr: 120, hp: 260, drop: 4, val: 40, L: 34, W: 12, n: 6, aggro: 235, dmg: 32, cd: 1.7, spd: 138, ol: '#2a1406', claw: '#fff6e0',
     pal: ['#a85a18', '#c06f20', '#d68629', '#e59b38', '#f2b455'], leg: '#d98a2e', snout: '#fff1d0', ear: '#f0a860' },
-  { name: 'Onça', cat: true, pounce: true, spots: true, fang: 0.4, pr: 135, min: 1, hp: 380, drop: 4, val: 70, L: 30, W: 11, n: 4, aggro: 230, dmg: 38, cd: 1.6, spd: 145, ol: '#2a1406', claw: '#fff6e0',
+  { name: 'Onça', cat: true, pounce: true, spots: true, fang: 0.4, pr: 135, min: 1, hp: 430, drop: 4, val: 70, L: 30, W: 11, n: 4, aggro: 230, dmg: 38, cd: 1.6, spd: 145, ol: '#2a1406', claw: '#fff6e0',
     pal: ['#a8741a', '#bf8a24', '#d3a032', '#e4b645', '#f0ca62'], leg: '#d6a038', snout: '#fff3d6', ear: '#e9b050' },
-  { name: 'Pantera', cat: true, pounce: true, spots: true, fang: 0.4, eye: '#b6ff3a', mk: '#3d3d4d', pr: 160, min: 1, hp: 520, drop: 4, val: 110, L: 32, W: 12, n: 3, aggro: 260, dmg: 50, cd: 1.35, spd: 172, ol: '#050507', claw: '#e0e0ea',
+  { name: 'Pantera', cat: true, pounce: true, spots: true, fang: 0.4, eye: '#b6ff3a', mk: '#3d3d4d', pr: 160, min: 1, hp: 590, drop: 4, val: 110, L: 32, W: 12, n: 3, aggro: 260, dmg: 50, cd: 1.35, spd: 172, ol: '#050507', claw: '#e0e0ea',
     pal: ['#0d0d11', '#14141a', '#1b1b23', '#25252f', '#30303c'], bel: ['#2a2a33', '#33333e', '#3c3c48'], leg: '#1a1a21', snout: '#4a4a58', ear: '#5a4a58' },
-  { name: 'Jacaré', croc: true, min: 1, hp: 700, drop: 5, val: 160, L: 36, W: 12, n: 3, aggro: 200, dmg: 60, cd: 2.0, spd: 88, ol: '#0f2410', claw: '#fffde7',
+  { name: 'Jacaré', croc: true, min: 1, hp: 800, drop: 5, val: 160, L: 36, W: 12, n: 3, aggro: 200, dmg: 60, cd: 2.0, spd: 88, ol: '#0f2410', claw: '#fffde7',
     pal: ['#2c5a2a', '#37702f', '#448a38', '#52a043', '#6bb857'], leg: '#2f6a2c', snout: '#7bc66a', ear: '#2c5a2a' },
-  { name: 'Aranha', spider: true, web: true, wr: 250, bcd: 1.6, min: 1, hp: 450, drop: 5, val: 220, L: 14, W: 14, n: 3, aggro: 280, dmg: 30, cd: 3.2, spd: 125, ol: '#0a0a0a', claw: '#ffffff',
+  { name: 'Aranha', spider: true, web: true, wr: 250, bcd: 1.6, min: 1, hp: 500, drop: 5, val: 220, L: 14, W: 14, n: 3, aggro: 280, dmg: 30, cd: 3.2, spd: 125, ol: '#0a0a0a', claw: '#ffffff',
     pal: ['#1c1416', '#2a1c20', '#3a262a', '#4a3034', '#5c3c40'], leg: '#241a1c', snout: '#7a1010', ear: '#7a1010' }
 ];
+/* arsenais por cenario: 0..5 tundra, 6..11 floresta. fx: slow (desacelera), bleed (sangra), poison (veneno), pierce (atravessa) */
 var WEAPONS = [
   { id: 'pedra', name: 'Machado de Pedra', type: 'axe', dmg: 5, cd: 0.8, range: 90, price: 0 },
-  { id: 'ferro', name: 'Machado de Ferro', type: 'axe', dmg: 9, cd: 0.72, range: 92, price: 90 },
-  { id: 'lanca', name: 'Lança', type: 'spear', dmg: 11, cd: 0.75, range: 122, price: 220 },
-  { id: 'arco', name: 'Arco', type: 'bow', dmg: 8, cd: 0.42, range: 210, price: 450 },
-  { id: 'guerra', name: 'Machado de Guerra', type: 'axe', dmg: 34, cd: 1.35, range: 98, price: 900 },
-  { id: 'rifle', name: 'Rifle de Caça', type: 'gun', dmg: 46, cd: 1.05, range: 250, price: 1800 }
+  { id: 'gelo', name: 'Machado de Gelo', type: 'axe', dmg: 9, cd: 0.72, range: 92, price: 90, fx: 'slow', fxT: 2, fxM: 0.75, info: 'Desacelera 25%' },
+  { id: 'osso', name: 'Lança de Osso', type: 'spear', dmg: 11, cd: 0.75, range: 140, price: 220, info: 'Alcance maior' },
+  { id: 'arcoosso', name: 'Arco de Osso', type: 'bow', dmg: 8, cd: 0.42, range: 235, price: 450, info: 'Alcance maior' },
+  { id: 'arpao', name: 'Arpão', type: 'axe', dmg: 34, cd: 1.35, range: 108, price: 900, info: 'Golpe pesado e lento' },
+  { id: 'viking', name: 'Machado de Guerra Viking', type: 'axe', dmg: 46, cd: 1.05, range: 100, price: 1800, info: 'Dano máximo' },
+  { id: 'facao', name: 'Facão', type: 'axe', dmg: 36, cd: 0.6, range: 95, price: 0, fx: 'bleed', fxT: 3, fxK: 0.25, info: 'Sangramento' },
+  { id: 'bambu', name: 'Lança de Bambu', type: 'spear', dmg: 50, cd: 0.8, range: 160, price: 600, info: 'Longo alcance' },
+  { id: 'zarab', name: 'Zarabatana', type: 'blow', dmg: 20, cd: 0.4, range: 230, price: 1300, fx: 'poison', fxT: 4, fxK: 0.5, info: 'Veneno' },
+  { id: 'besta', name: 'Besta', type: 'bow', dmg: 80, cd: 1.0, range: 250, price: 2400, fx: 'pierce', fxK: 0.7, info: 'Perfura o animal' },
+  { id: 'selva', name: 'Machado de Selva', type: 'axe', dmg: 170, cd: 1.45, range: 100, price: 4000, info: 'Dano alto' },
+  { id: 'espingarda', name: 'Espingarda de Caça', type: 'gun', dmg: 230, cd: 1.1, range: 280, price: 6500, info: 'Usa Munição' }
 ];
+var NW = 6, FXC = { slow: '#4fc3f7', bleed: '#e53935', poison: '#76ff03' };
 var PADS = [
   { id: 'dmg', name: 'Afiar', max: 6, base: 60, mul: 1.9, x: 450, y: 640 },
-  { id: 'mun', name: 'Munição', max: 6, base: 60, mul: 1.9, gun: true, x: 1000, y: 1250 },
+  { id: 'mun', name: 'Munição', max: 6, base: 60, mul: 1.9, gun: true, sc: 1, x: 2600, y: 810 },
   { id: 'hp', name: 'Armadura', max: 5, base: 70, mul: 1.7, x: 450, y: 810 },
   { id: 'cap', name: 'Mochila', max: 4, base: 40, mul: 1.8, x: 450, y: 980 },
   { id: 'z2', name: 'Área Polares', max: 1, base: 400, mul: 1, x: 620, y: 460 },
@@ -114,11 +122,17 @@ var PADS = [
   { id: 'forest', name: 'Trilha da Floresta', max: 1, base: 4000, mul: 1, x: 1040, y: 1080 },
   { id: 'back', name: 'Voltar ao Acampamento', max: 1, base: 0, mul: 1, kind: 't', sc: 1, x: 1790, y: 820 },
   { id: 'w0', name: 'Machado de Pedra', max: 1, base: 0, mul: 1, kind: 'w', wi: 0, x: 450, y: 1170 },
-  { id: 'w1', name: 'Machado de Ferro', max: 1, base: 90, mul: 1, kind: 'w', wi: 1, x: 625, y: 1170 },
-  { id: 'w2', name: 'Lança', max: 1, base: 220, mul: 1, kind: 'w', wi: 2, x: 800, y: 1170 },
-  { id: 'w3', name: 'Arco', max: 1, base: 450, mul: 1, kind: 'w', wi: 3, x: 450, y: 1345 },
-  { id: 'w4', name: 'Machado de Guerra', max: 1, base: 900, mul: 1, kind: 'w', wi: 4, x: 625, y: 1345 },
-  { id: 'w5', name: 'Rifle de Caça', max: 1, base: 1800, mul: 1, kind: 'w', wi: 5, x: 800, y: 1345 }
+  { id: 'w1', name: 'Machado de Gelo', max: 1, base: 90, mul: 1, kind: 'w', wi: 1, x: 625, y: 1170 },
+  { id: 'w2', name: 'Lança de Osso', max: 1, base: 220, mul: 1, kind: 'w', wi: 2, x: 800, y: 1170 },
+  { id: 'w3', name: 'Arco de Osso', max: 1, base: 450, mul: 1, kind: 'w', wi: 3, x: 450, y: 1345 },
+  { id: 'w4', name: 'Arpão', max: 1, base: 900, mul: 1, kind: 'w', wi: 4, x: 625, y: 1345 },
+  { id: 'w5', name: 'Machado de Guerra Viking', max: 1, base: 1800, mul: 1, kind: 'w', wi: 5, x: 800, y: 1345 },
+  { id: 'w6', name: 'Facão', max: 1, base: 0, mul: 1, kind: 'w', wi: 6, sc: 1, x: 2050, y: 730 },
+  { id: 'w7', name: 'Lança de Bambu', max: 1, base: 600, mul: 1, kind: 'w', wi: 7, sc: 1, x: 2230, y: 730 },
+  { id: 'w8', name: 'Zarabatana', max: 1, base: 1300, mul: 1, kind: 'w', wi: 8, sc: 1, x: 2410, y: 730 },
+  { id: 'w9', name: 'Besta', max: 1, base: 2400, mul: 1, kind: 'w', wi: 9, sc: 1, x: 2050, y: 890 },
+  { id: 'w10', name: 'Machado de Selva', max: 1, base: 4000, mul: 1, kind: 'w', wi: 10, sc: 1, x: 2230, y: 890 },
+  { id: 'w11', name: 'Espingarda de Caça', max: 1, base: 6500, mul: 1, kind: 'w', wi: 11, sc: 1, x: 2410, y: 890 }
 ];
 var PAD_H = 34, DWELL = 2, EQ_DWELL = 1, USE_D = 42, USE_S = 52;
 var RGRILL = { x0: 578, y0: 541, x1: 694, y1: 581 }, RDESK = { x0: 972, y0: 469, x1: 1028, y1: 511 }, RCOUNTER = { x0: 800, y0: 470, x1: 940, y1: 510 };
@@ -136,7 +150,7 @@ var cv = document.getElementById('c'), ctx = cv.getContext('2d');
 var vw = 800, vh = 600, dpr = 1, Z = 1;
 
 /* ---------- estado ---------- */
-var G = { money: 0, lv: { cap: 0, dmg: 0, spd: 0, hunter: 0, hunter2: 0, hunter3: 0, train: 0, w0: 1, w1: 0, w2: 0, w3: 0, w4: 0, w5: 0, cashier: 0, cash2: 0, z2: 0, z3: 0, hp: 0, grill: 0, forest: 0, mun: 0 }, eq: 0, psold: 0, paid: {}, cashAmt: 0,
+var G = { money: 0, lv: { cap: 0, dmg: 0, spd: 0, hunter: 0, hunter2: 0, hunter3: 0, train: 0, w0: 1, w1: 0, w2: 0, w3: 0, w4: 0, w5: 0, w6: 1, w7: 0, w8: 0, w9: 0, w10: 0, w11: 0, cashier: 0, cash2: 0, z2: 0, z3: 0, hp: 0, grill: 0, forest: 0, mun: 0 }, eq: 0, eqF: NW, psold: 0, paid: {}, cashAmt: 0,
   stock: [], inflight: 0, raw: [], rawFly: 0, cooking: [], ck: 0, sold: 0, collected: 0, cooked: 0 };
 var P = { x: 780, y: 650, vx: 0, vy: 0, fx: 0, fy: 1, atk: 0, swing: 0, carry: [], dep: 0, fullT: 0, ph: 0, mv: 0, lx: 780, ly: 650, tx: 0, ty: 0, rad: 13, hp: 100, hurt: 0, down: 0, cmb: 99, dw: 0, dwId: '', eff: 0, web: 0, webCd: 0 };
 function mkHunter(i) {
@@ -182,8 +196,9 @@ function padOn(p) { return !p.gun || mapHasGun(padScene(p)); }
 function gunIdx() { var o = []; for (var i = 0; i < WEAPONS.length; i++) if (WEAPONS[i].type === 'gun') o.push(i); return o; }
 function nGunsOwned() { var g = gunIdx(), n = 0; for (var i = 0; i < g.length; i++) if (owned(g[i])) n++; return n; }
 function owned(i) { return G.lv['w' + i] > 0; }
-function bestW() { for (var i = WEAPONS.length - 1; i > 0; i--) if (owned(i)) return i; return 0; }
-function setWeapon(i) { for (var k = 0; k <= i; k++) G.lv['w' + k] = 1; G.eq = i; }
+function bestW(sc) { var f = (sc === undefined ? (inForest() ? 1 : 0) : sc) * NW; for (var i = f + NW - 1; i > f; i--) if (owned(i)) return i; return f; }
+function setWeapon(i) { var f = i >= NW ? NW : 0; for (var k = f; k <= i; k++) G.lv['w' + k] = 1; if (f) G.eqF = i; else G.eq = i; }
+function eqI() { return inForest() ? G.eqF : G.eq; }
 function cost(p) {
   if (p.kind === 't') return 0;
   if (p.kind === 'w') return WEAPONS[p.wi].price;
@@ -197,7 +212,7 @@ function needs(p) {
     case 'cap': if (lv >= 1 && L.spd < lv) o.push('Botas ' + lv); break;
     case 'hp': if (lv >= 1 && L.cap < lv) o.push('Mochila ' + lv); break;
     case 'spd': if (lv >= 2 && L.dmg < lv - 1) o.push('Afiar ' + (lv - 1)); break;
-    case 'dmg': t = Math.floor(lv / 2); if (bestW() < t) o.push(WEAPONS[t].name); break;
+    case 'dmg': t = Math.floor(lv / 2); if (bestW(0) < t) o.push(WEAPONS[t].name); break;
     case 'mun':
       t = gunIdx(); n = Math.ceil((lv + 1) * t.length / p.max);
       if (nGunsOwned() < n) o.push(WEAPONS[t[Math.min(t.length, n) - 1]].name);
@@ -246,12 +261,12 @@ function padMode(p) {
   var lv = G.lv[p.id];
   if (p.kind === 't') return 'go';
   if (p.id === 'forest' && lv >= p.max) return 'go';
-  if (p.kind === 'w') { if (lv > 0) return G.eq !== p.wi ? 'equip' : ''; return padLock(p) ? '' : 'buy'; }
+  if (p.kind === 'w') { if (lv > 0) return eqI() !== p.wi ? 'equip' : ''; return padLock(p) ? '' : 'buy'; }
   if (lv >= p.max) return '';
   return padLock(p) ? '' : 'buy';
 }
 function capMax() { return 8 + 4 * G.lv.cap; }
-function curW() { return WEAPONS[Math.max(0, Math.min(WEAPONS.length - 1, G.eq | 0))]; }
+function curW() { var f = inForest() ? NW : 0; return WEAPONS[Math.max(f, Math.min(f + NW - 1, eqI() | 0))]; }
 function wUp(w) { return w.type === 'gun' ? G.lv.mun : G.lv.dmg; }
 function pDmg() { var w = curW(); return w.dmg * (1 + 0.35 * wUp(w)); }
 function pCd() { return curW().cd; }
@@ -521,11 +536,12 @@ function placeBear(b, far) {
   if (far && !farFromActors(b.x, b.y, 150)) return false;
   b.hp = b.max; b.dead = false; b.t = 0; b.vx = 0; b.vy = 0; b.ang = rnd(0, TAU);
   b.tgt = null; b.wind = 0; b.dash = 0; b.webAim = false; b.cd = rnd(0, 0.8); b.lg = 0; b.mv = 0;
+  b.slw = 0; b.bld = 0; b.poi = 0; b.tk = 0.5; b.up = 0;
   return true;
 }
 function makeBears() {
   for (var z = 0; z < ZONES.length; z++) for (var i = 0, ty = ZONES[z].type; BT[ty] && i < BT[ty].n; i++) {
-    var b = { z: z, type: ty, x: 0, y: 0, vx: 0, vy: 0, t: 0, hp: 0, max: BT[ty].hp, dead: false, resp: 0, hit: 0, ang: 0, ph: rnd(0, 6), ph0: rnd(0, 6), mv: 0, tgt: null, wind: 0, cd: 0, lg: 0 };
+    var b = { z: z, type: ty, x: 0, y: 0, vx: 0, vy: 0, t: 0, hp: 0, max: BT[ty].hp, dead: false, resp: 0, hit: 0, ang: 0, ph: rnd(0, 6), ph0: rnd(0, 6), mv: 0, tgt: null, wind: 0, cd: 0, lg: 0, slw: 0, bld: 0, poi: 0, bldD: 0, poiD: 0, tk: 0.5, up: 0 };
     placeBear(b, false); bears.push(b);
   }
 }
@@ -551,12 +567,14 @@ function load() {
     G.cashAmt = Math.max(0, +d.cashAmt || 0);
     /* migracao: save antigo guardava a arma como sequencia (lv.weap); a atual e as anteriores ficam compradas */
     if (d.lv && typeof d.lv.weap === 'number' && !(typeof d.eq === 'number')) {
-      var ow = Math.max(0, Math.min(WEAPONS.length - 1, d.lv.weap | 0));
+      var ow = Math.max(0, Math.min(NW - 1, d.lv.weap | 0));
       for (var wk = 0; wk <= ow; wk++) G.lv['w' + wk] = 1;
       G.eq = ow;
-    } else G.eq = typeof d.eq === 'number' ? Math.max(0, Math.min(WEAPONS.length - 1, d.eq | 0)) : 0;
-    G.lv.w0 = 1;
+    } else G.eq = typeof d.eq === 'number' ? Math.max(0, Math.min(NW - 1, d.eq | 0)) : 0;
+    G.lv.w0 = 1; G.lv.w6 = 1;
     if (!owned(G.eq)) G.eq = 0;
+    G.eqF = typeof d.eqF === 'number' ? Math.max(NW, Math.min(2 * NW - 1, d.eqF | 0)) : NW;
+    if (!owned(G.eqF)) G.eqF = NW;
     if (G.lv.forest > 0 && d.ph === 1) { P.x = FSPAWN.x; P.y = FSPAWN.y; P.lx = P.x; P.ly = P.y; }
     G.psold = typeof d.psold === 'number' ? Math.max(0, d.psold | 0) : (G.lv.cashier > 0 ? 10 : 0);
     if (G.money > 0 || G.lv.cap + G.lv.dmg + G.lv.spd + G.lv.hunter + G.lv.cashier + G.lv.z2 + G.lv.z3 + G.lv.hp + G.eq > 0) tut = 6;
@@ -564,7 +582,7 @@ function load() {
 }
 function save() {
   if (resetting) return;
-  try { localStorage.setItem(KEY, JSON.stringify({ v: 3, money: G.money, lv: G.lv, eq: G.eq, psold: G.psold, paid: G.paid, cashAmt: G.cashAmt, ph: inForest() ? 1 : 0 })); } catch (e) {}
+  try { localStorage.setItem(KEY, JSON.stringify({ v: 3, money: G.money, lv: G.lv, eq: G.eq, eqF: G.eqF, psold: G.psold, paid: G.paid, cashAmt: G.cashAmt, ph: inForest() ? 1 : 0 })); } catch (e) {}
 }
 
 /* ---------- combate ---------- */
@@ -572,33 +590,67 @@ function pHpMax() { return 100 + 30 * G.lv.hp; }
 function hHpMax() { return 90 + 12 * G.lv.train; }
 function zoneHas(z, o) { var Zn = ZONES[z]; return o.x > Zn.x && o.x < Zn.x + Zn.w && o.y > Zn.y && o.y < Zn.y + Zn.h; }
 function validTarget(b, o) { return o.down <= 0 && !inCamp(o.x, o.y, 0) && zoneHas(b.z, o); }
-function hitBear(b, dmg, by) {
+function killBear(b) {
+  b.dead = true; b.resp = rnd(3, 5); b.tgt = null; b.wind = 0; b.dash = 0; b.slw = 0; b.bld = 0; b.poi = 0;
+  var def = BT[b.type];
+  for (var i = 0; i < def.drop; i++) {
+    var a = rnd(0, TAU), sp = rnd(70, 130);
+    meats.push({ x: b.x, y: b.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, v: def.val, t: 0 });
+  }
+}
+/* w = arma usada: aplica o efeito (desacelerar, sangrar, envenenar) depois do golpe */
+function hitBear(b, dmg, by, w) {
   b.hp -= dmg; b.hit = 0.15;
   addText(b.x + rnd(-8, 8), b.y, '-' + Math.round(dmg), '#ffe14d', 19);
   fxs.push({ x: b.x, y: b.y, t: 0, c: 0 });
   if (by && b.hp > 0 && validTarget(b, by)) b.tgt = by;
-  if (b.hp <= 0) {
-    b.dead = true; b.resp = rnd(3, 5); b.tgt = null; b.wind = 0; b.dash = 0;
-    var def = BT[b.type];
-    for (var i = 0; i < def.drop; i++) {
-      var a = rnd(0, TAU), sp = rnd(70, 130);
-      meats.push({ x: b.x, y: b.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, v: def.val, t: 0 });
+  if (b.hp <= 0) { killBear(b); return; }
+  if (w && w.fx === 'slow') b.slw = w.fxT;
+  else if (w && w.fx === 'bleed') { b.bld = w.fxT; b.bldD = dmg * w.fxK; }
+  else if (w && w.fx === 'poison') { b.poi = w.fxT; b.poiD = dmg * w.fxK; }
+}
+/* dano periodico (sangramento e veneno): um tique a cada 0.5s */
+function dotBear(b, dmg, col) {
+  b.hp -= dmg;
+  addText(b.x + rnd(-8, 8), b.y - 10, '-' + Math.round(dmg), col, 14);
+  if (b.hp <= 0) killBear(b);
+}
+function updEff(b, dt) {
+  if (b.slw > 0) b.slw -= dt;
+  if (b.bld > 0 || b.poi > 0) {
+    b.tk -= dt;
+    if (b.tk <= 0) {
+      b.tk += 0.5;
+      if (b.bld > 0) { dotBear(b, b.bldD, FXC.bleed); if (b.dead) return; }
+      if (b.poi > 0) dotBear(b, b.poiD, FXC.poison);
     }
+    if (b.bld > 0) b.bld -= dt;
+    if (b.poi > 0) b.poi -= dt;
+  } else b.tk = 0.5;
+}
+/* a Besta atravessa: acerta tambem quem esta atras do alvo, na mesma linha do tiro */
+function pierceHit(s) {
+  var dx = s.tx - s.sx, dy = s.ty - s.sy, l = Math.sqrt(dx * dx + dy * dy) || 1, ux = dx / l, uy = dy / l;
+  for (var i = 0; i < bears.length; i++) {
+    var o = bears[i];
+    if (o === s.b || o.dead || o.z !== s.b.z || subm(o)) continue;
+    var rx = o.x - s.sx, ry = o.y - s.sy, al = rx * ux + ry * uy, pe = Math.abs(rx * uy - ry * ux);
+    if (al > l - 10 && al < l + 130 && pe < 26) hitBear(o, s.dmg * s.w.fxK, s.by, null);
   }
 }
 function updShots(dt) {
   for (var i = shots.length - 1; i >= 0; i--) {
     var s = shots[i]; s.t += dt / s.dur;
-    if (s.t >= 1) { if (s.b && !s.b.dead) hitBear(s.b, s.dmg, s.by); shots.splice(i, 1); }
+    if (s.t >= 1) { if (s.b && !s.b.dead) { hitBear(s.b, s.dmg, s.by, s.w); if (s.w && s.w.fx === 'pierce') pierceHit(s); } shots.splice(i, 1); }
   }
 }
-function attackStep(a, dmg, cd, range, dt, wk) {
+function attackStep(a, dmg, cd, range, dt, wk, w) {
   a.atk = Math.max(0, a.atk - dt); a.swing = Math.max(0, a.swing - dt);
   if (a.atk > 0) return;
   var best = null, bd = range * range;
   for (var i = 0; i < bears.length; i++) {
     var b = bears[i];
-    if (b.dead || !zoneOpen(b.z)) continue;
+    if (b.dead || !zoneOpen(b.z) || subm(b)) continue;
     if (!zoneHas(b.z, a) || !zoneHas(b.z, b)) continue;   /* so ataca de dentro da area do animal, contra alvo da mesma area */
     var d = dist2(b.x, b.y, a.x, a.y);
     if (d < bd) { bd = d; best = b; }
@@ -607,11 +659,11 @@ function attackStep(a, dmg, cd, range, dt, wk) {
     var dx = best.x - a.x, dy = best.y - a.y, l = Math.sqrt(dx * dx + dy * dy) || 1;
     a.fx = dx / l; a.fy = dy / l;
     a.atk = cd;
-    if (wk === 'bow' || wk === 'gun') {
+    if (wk === 'bow' || wk === 'gun' || wk === 'blow') {
       a.swing = a.swT = wk === 'bow' ? 0.24 : 0.18;
-      shots.push({ k: wk, sx: a.x, sy: a.y, tx: best.x, ty: best.y, b: best, dmg: dmg, by: a, t: 0, dur: Math.max(0.06, Math.sqrt(bd === range * range ? dist2(best.x, best.y, a.x, a.y) : dist2(best.x, best.y, a.x, a.y)) / (wk === 'bow' ? 560 : 1100)) });
+      shots.push({ k: wk, sx: a.x, sy: a.y, tx: best.x, ty: best.y, b: best, dmg: dmg, by: a, w: w, t: 0, dur: Math.max(0.06, Math.sqrt(dist2(best.x, best.y, a.x, a.y)) / (wk === 'bow' ? 560 : (wk === 'blow' ? 800 : 1100))) });
     } else {
-      hitBear(best, dmg, a); a.swing = a.swT = wk === 'spear' ? 0.26 : 0.3;
+      hitBear(best, dmg, a, w); a.swing = a.swT = wk === 'spear' ? 0.26 : 0.3;
     }
   }
 }
@@ -649,7 +701,13 @@ function regen(o, dt, mx) {
   if (inCamp(o.x, o.y, 0)) o.hp = Math.min(mx, o.hp + mx * 0.4 * dt);
   else if (o.cmb > 3) o.hp = Math.min(mx, o.hp + mx * 0.03 * dt);
 }
-var aliveZ = [0, 0, 0, 0, 0, 0, 0];
+var aliveZ = [0, 0, 0, 0, 0, 0, 0], BT_SLOW = 0.75, SURF_D = 300;
+/* jacare do pantano: fica submerso (so os olhos) ate o jogador chegar perto, ser atacado ou estar cacando */
+function subm(b) { return !!BT[b.type].croc && b.up < 0.5; }
+function updSub(b, dt) {
+  var want = b.tgt || b.hit > 0 || b.wind > 0 || b.dash > 0 || (P.down <= 0 && dist2(P.x, P.y, b.x, b.y) < SURF_D * SURF_D);
+  b.up = want ? Math.min(1, b.up + dt * 3) : Math.max(0, b.up - dt * 1.5);
+}
 function updBears(dt) {
   var i, hi;
   for (i = 0; i < aliveZ.length; i++) aliveZ[i] = 0;
@@ -664,6 +722,10 @@ function updBears(dt) {
       continue;
     }
     b.hit = Math.max(0, b.hit - dt); b.cd = Math.max(0, b.cd - dt); b.lg = Math.max(0, b.lg - dt * 3.4);
+    updEff(b, dt);
+    if (b.dead) continue;
+    var sm = b.slw > 0 ? BT_SLOW : 1;
+    if (d.croc) updSub(b, dt);
     var Zn = ZONES[b.z], t = b.tgt;
     if (t && (!validTarget(b, t) || dist2(t.x, t.y, b.x, b.y) > d.aggro * d.aggro * 3.2)) { t = b.tgt = null; b.wind = 0; b.dash = 0; b.t = 0; }
     if (!t && zoneOpen(b.z)) {
@@ -697,7 +759,7 @@ function updBears(dt) {
       } else if (d.pounce && b.cd <= 0 && dd2 < d.pr && dd2 > reach * 0.8) {
         b.wind = 0.5; b.mv = 0; b.webAim = false;
       } else if (dd2 > reach) {
-        b.mv = 1; b.x += dx / dd2 * d.spd * dt; b.y += dy / dd2 * d.spd * dt; b.ph += dt * d.spd * 0.16; b.vx = 0; b.vy = 0;
+        b.mv = 1; b.x += dx / dd2 * d.spd * sm * dt; b.y += dy / dd2 * d.spd * sm * dt; b.ph += dt * d.spd * sm * 0.16; b.vx = 0; b.vy = 0;
       } else { b.mv = 0; if (b.cd <= 0) { b.wind = 0.42; b.webAim = false; } }
       b.x = clamp(b.x, Zn.x + 35, Zn.x + Zn.w - 35); b.y = clamp(b.y, Zn.y + 40, Zn.y + Zn.h - 35);
       continue;
@@ -709,7 +771,7 @@ function updBears(dt) {
       if (Math.random() < 0.3) { b.vx = 0; b.vy = 0; }
       else { var a = rnd(0, TAU), sp = rnd(22, 46); b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp; }
     }
-    b.x += b.vx * dt; b.y += b.vy * dt;
+    b.x += b.vx * sm * dt; b.y += b.vy * sm * dt;
     if (b.x < Zn.x + 35 || b.x > Zn.x + Zn.w - 35) { b.vx = -b.vx; b.x = clamp(b.x, Zn.x + 35, Zn.x + Zn.w - 35); }
     if (b.y < Zn.y + 40 || b.y > Zn.y + Zn.h - 35) { b.vy = -b.vy; b.y = clamp(b.y, Zn.y + 40, Zn.y + Zn.h - 35); }
     var spd = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
@@ -982,7 +1044,8 @@ function updPads(dt) {
   }
   if (mode === 'equip') {
     if (P.dw >= EQ_DWELL) {
-      G.eq = cur.wi; P.dw = 0; P.dwId = '';
+      if (cur.wi >= NW) G.eqF = cur.wi; else G.eq = cur.wi;
+      P.dw = 0; P.dwId = '';
       addText(cur.x, cur.y, WEAPONS[cur.wi].name + ' equipada!', '#b9f6ca', 20);
       for (var e = 0; e < 8; e++) fxs.push({ x: cur.x + rnd(-30, 30), y: cur.y + rnd(-30, 30), t: -e * 0.04, c: 0 });
       save();
@@ -1001,7 +1064,7 @@ function updPads(dt) {
   if (paid >= c - 0.001) {
     G.lv[cur.id]++; G.paid[cur.id] = 0;
     if (cur.id === 'hp') P.hp = pHpMax();
-    if (cur.kind === 'w') G.eq = cur.wi;
+    if (cur.kind === 'w') { if (cur.wi >= NW) G.eqF = cur.wi; else G.eq = cur.wi; }
     addText(cur.x, cur.y, cur.name + '!', '#fff59d', 22);
     for (var k = 0; k < 10; k++) fxs.push({ x: cur.x + rnd(-30, 30), y: cur.y + rnd(-30, 30), t: -k * 0.04 });
     P.dw = 0; P.dwId = '';
@@ -1058,7 +1121,7 @@ function update(dt) {
       }
     } else P.mv = 0;
     P.fullT = Math.max(0, P.fullT - dt);
-    attackStep(P, pDmg(), pCd(), pRange(), dt, curW().type);
+    attackStep(P, pDmg(), pCd(), pRange(), dt, curW().type, curW());
     regen(P, dt, pHpMax());
   }
   updBears(dt); updWebs(dt); updMeats(dt); updShots(dt);
@@ -1560,7 +1623,7 @@ function drawPerson(o, st, carry) {
   if (!front) { if (pk) blit(pk, X, Y - bob); if (hasStack) stackDraw(bx, by0 - 24, carry, bob); }
   var shx = X + sg * 11, shy = by0 - 21, ol = '#1b2640';
   if (st.axe) {
-    var wi = o === P ? G.eq : 1, wt = WEAPONS[wi].type, swT = o.swT || 0.3, kk = o.swing > 0 ? 1 - o.swing / swT : -1;
+    var wi = o === P ? eqI() : 1, wt = WEAPONS[wi].type, swT = o.swT || 0.3, kk = o.swing > 0 ? 1 - o.swing / swT : -1;
     var hdx = shx + sg * 4, hdy = shy + 8, wang, wox = hdx, woy = hdy, a;
     seg(shx, shy, hdx, hdy, ol, 6.2); seg(shx, shy, hdx, hdy, st.coat, 4.4);
     if (wt === 'axe') {
@@ -1591,9 +1654,9 @@ function drawPerson(o, st, carry) {
 }
 function drawTrail(o) {
   if (!(o.swing > 0)) return;
-  var wi = o === P ? G.eq : 1, wt = WEAPONS[wi].type, swT = o.swT || 0.3;
-  if (wt === 'bow' || wt === 'gun') return;
-  var th = Math.atan2(o.fy, o.fx), f = 1 - o.swing / swT, a0 = th - 1.15, a1 = a0 + 2.3 * Math.max(0.12, f), pts = [], a, R0 = wi === 4 ? 46 : 36;
+  var wi = o === P ? eqI() : 1, wt = WEAPONS[wi].type, swT = o.swT || 0.3;
+  if (wt === 'bow' || wt === 'gun' || wt === 'blow') return;
+  var th = Math.atan2(o.fy, o.fx), f = 1 - o.swing / swT, a0 = th - 1.15, a1 = a0 + 2.3 * Math.max(0.12, f), pts = [], a, R0 = wi === 5 || wi === 10 ? 46 : 36;
   if (wt === 'spear') {
     pts.push(p3(o.x + Math.cos(th) * 26, o.y + Math.sin(th) * 26, 26), p3(o.x + Math.cos(th) * (40 + 52 * f), o.y + Math.sin(th) * (40 + 52 * f), 26));
   } else for (a = a0; a <= a1 + 1e-6; a += 0.12) pts.push(p3(o.x + Math.cos(a) * R0, o.y + Math.sin(a) * R0, 24));
@@ -1868,16 +1931,23 @@ function bearSp(type, ib, fr, hit) {
 }
 function drawBear(b) {
   var d = BT[b.type], X = px(b.x, b.y), Y = py(b.x, b.y), hx = Math.cos(b.ang), hy = Math.sin(b.ang);
+  if (d.croc && b.up < 0.5) { drawEyes(b, d, X, Y, hx, hy); return; }
   var ib = ((Math.round(b.ang / (TAU / 12)) % 12) + 12) % 12;
   var fr = b.mv ? 1 + Math.floor((((b.ph / TAU) % 1) + 1) % 1 * 6) % 6 : 0;
   var sp = bearSp(b.type, ib, fr, b.hit > 0 ? 1 : 0), k = b.wind > 0 ? 1 - b.wind / (d.pounce ? 0.5 : (b.webAim ? 0.55 : 0.42)) : 0, dk = b.dash > 0 ? 1 : 0;
   var amp = d.pounce ? 20 * b.lg - 8 * k : 11 * b.lg - 4 * k, ox = (hx - hy) * C30 * amp, oy = (hx + hy) * S30 * amp, br = Math.sin(time * 2 + b.ph0) * 0.7;
   shade(X, Y + 2, d.L * 1.2, 0.3);
+  if (b.slw > 0 || b.bld > 0 || b.poi > 0) {
+    var ec = b.slw > 0 ? FXC.slow : (b.bld > 0 ? FXC.bleed : FXC.poison);
+    ctx.globalAlpha = 0.28 + 0.14 * Math.sin(time * 9); ctx.fillStyle = ec; ctx.beginPath(); ctx.ellipse(X, Y + 2, d.L * 1.1 + 6, d.L * 0.62 + 3, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+  }
+  if (b.up < 1) ctx.globalAlpha = 0.5 + b.up * 0.5;
   if (sp) {
     var sx = d.pounce ? 1 + 0.07 * k + 0.1 * dk : 1 + 0.05 * k, sy = d.pounce ? 1 - 0.14 * k - 0.07 * dk : 1 + 0.12 * k;
     if (dk) oy -= 6;
     ctx.drawImage(sp.c, X + ox + sp.x0 * sx, Y + oy + br + sp.y0 * sy, sp.w * sx, sp.h * sy);
   }
+  ctx.globalAlpha = 1;
   if (b.lg > 0.2) {
     var cx = b.x + hx * (d.L + d.W * 1.5), cy = b.y + hy * (d.L + d.W * 1.5), i, a, pts = [];
     for (a = -0.7; a <= 0.71; a += 0.2) pts.push(p3(cx + Math.cos(b.ang + a) * 8, cy + Math.sin(b.ang + a) * 8, 14 + a * 6));
@@ -1890,11 +1960,25 @@ function drawBear(b) {
     ctx.globalAlpha = 1;
   }
 }
+function drawEyes(b, d, X, Y, hx, hy) {
+  var k = (time * 0.9 + b.ph0) % 1, rx = 14 + k * 16, bob = Math.sin(time * 2 + b.ph0) * 0.6, i, q;
+  ctx.lineWidth = 1.6; ctx.globalAlpha = 0.5 * (1 - k); ctx.strokeStyle = '#d9f5ea'; ctx.beginPath(); ctx.ellipse(X, Y + 2, rx, rx * 0.5, 0, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
+  ctx.fillStyle = 'rgba(8,30,24,.55)'; ctx.beginPath(); ctx.ellipse(X, Y + 2, 11, 5.5, 0, 0, TAU); ctx.fill();
+  for (i = -1; i <= 1; i += 2) {
+    q = p3(b.x + hx * d.L * 1.25 - hy * 4.2 * i, b.y + hy * d.L * 1.25 + hx * 4.2 * i, 2);
+    ctx.fillStyle = '#2c5a2a'; ctx.beginPath(); ctx.ellipse(q[0], q[1] + bob, 3.6, 2.6, 0, 0, TAU); ctx.fill();
+    circ(q[0], q[1] - 0.6 + bob, 1.7, '#ffe14d'); ctx.fillStyle = '#111'; ctx.fillRect(q[0] - 0.4, q[1] - 1.8 + bob, 0.9, 2.4);
+  }
+}
 function drawBearBar(b) {
+  if (subm(b)) return;
   var d = BT[b.type], X = px(b.x, b.y), Y = py(b.x, b.y) - 46 - d.W * 0.6, w = 38, q = Math.max(0, b.hp / b.max);
   rr(X - w / 2 - 1, Y - 1, w + 2, 8, 4, '#263238');
   if (q > 0) rr(X - w / 2, Y, w * q, 6, 3, q > 0.5 ? '#43d05a' : (q > 0.25 ? '#f6c524' : '#ef5350'));
   if (b.tgt) txt('!', X, Y - 9, 16, '#ff5252');
+  if (b.slw > 0) circ(X - w / 2 - 7, Y + 3, 3.4, FXC.slow, '#ffffff', 0.8);
+  if (b.bld > 0) circ(X + w / 2 + 7, Y + 3, 3.4, FXC.bleed, '#ffffff', 0.8);
+  if (b.poi > 0) circ(X + w / 2 + 16, Y + 3, 3.4, FXC.poison, '#33691e', 0.8);
 }
 
 /* ---------- desenho: zonas de compra e icones ---------- */
@@ -1918,30 +2002,54 @@ function poly(pts, fill, stroke, lw) {
 /* arma em coordenadas locais: origem na mao, +x ao longo do cabo; k = progresso do golpe (0..1) ou -1 parado */
 function weaponShape(idx, x, y, ang, s, k) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(s, s); ctx.lineCap = 'round';
-  var steel = lg(0, -10, 0, 10, [[0, '#f1f5f8'], [1, '#8fa1ae']]);
+  var steel = lg(0, -10, 0, 10, [[0, '#f1f5f8'], [1, '#8fa1ae']]), ice = lg(0, -11, 0, 11, [[0, '#e1f5fe'], [1, '#4fc3f7']]), pull;
   if (idx === 0) {
     seg(-3, 0, 22, 0, '#3a2410', 4.6); seg(-3, 0, 22, 0, '#8a5a2b', 3);
     poly([15, -7, 26, -9, 30, -1, 27, 8, 15, 6], lg(15, -9, 30, 9, [[0, '#b9b2a6'], [1, '#6e685e']]), '#3d3a34', 1.2);
     seg(16, -5, 16, 5, '#c9a46a', 2); seg(19, -5, 19, 5, '#c9a46a', 1.4);
   } else if (idx === 1) {
     seg(-3, 0, 22, 0, '#3a2410', 4.6); seg(-3, 0, 22, 0, '#8a5a2b', 3);
-    poly([15, -7, 26, -11, 30, 0, 26, 11, 15, 7], steel, '#37474f', 1.2);
+    poly([15, -7, 26, -11, 30, 0, 26, 11, 15, 7], ice, '#1565a0', 1.2);
     seg(28, -8, 28.5, 8, 'rgba(255,255,255,.9)', 1.2); seg(16, -5, 16, 5, '#5d4037', 2);
-  } else if (idx === 2) {
-    seg(-8, 0, 38, 0, '#3a2410', 4); seg(-8, 0, 38, 0, '#9b6a35', 2.6);
-    poly([36, -4.2, 51, 0, 36, 4.2, 39, 0], steel, '#37474f', 1.1);
-    seg(33, -3, 33, 3, '#d32f2f', 2.4);
-  } else if (idx === 3) {
-    var pull = k >= 0 ? (k < 0.55 ? k / 0.55 : Math.max(0, 1 - (k - 0.55) / 0.2)) : 0;
-    ctx.beginPath(); ctx.moveTo(6, -15); ctx.quadraticCurveTo(19, 0, 6, 15); ctx.strokeStyle = '#3a2410'; ctx.lineWidth = 4.4; ctx.stroke();
-    ctx.strokeStyle = '#a8742f'; ctx.lineWidth = 2.6; ctx.stroke();
-    ctx.strokeStyle = '#f5f5f5'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(6, -15); ctx.lineTo(6 - 7 * pull, 0); ctx.lineTo(6, 15); ctx.stroke();
-    if (k < 0.62) { seg(6 - 7 * pull, 0, 27, 0, '#d7ccc8', 1.6); poly([27, -2.4, 33, 0, 27, 2.4], '#cfd8dc', '#37474f', 0.8); seg(6 - 7 * pull, -2, 6 - 7 * pull - 3, -3.4, '#e53935', 1.4); }
+  } else if (idx === 2 || idx === 7) {
+    var bam = idx === 7;
+    seg(-8, 0, 38, 0, bam ? '#24410f' : '#3a2410', 4); seg(-8, 0, 38, 0, bam ? '#8bc34a' : '#e8dcc4', 2.6);
+    if (bam) { seg(6, -2, 6, 2, '#33691e', 1.2); seg(20, -2, 20, 2, '#33691e', 1.2); seg(32, -2, 32, 2, '#33691e', 1.2); poly([36, -3.2, 52, 0, 36, 3.2], '#c5e1a5', '#33691e', 1); }
+    else { poly([36, -4.2, 52, 0, 36, 4.2, 39, 0], '#f3ead3', '#6d5f45', 1.1); seg(33, -3, 33, 3, '#8d6e63', 2.4); }
+  } else if (idx === 3 || idx === 9) {
+    pull = k >= 0 ? (k < 0.55 ? k / 0.55 : Math.max(0, 1 - (k - 0.55) / 0.2)) : 0;
+    if (idx === 3) {
+      ctx.beginPath(); ctx.moveTo(6, -15); ctx.quadraticCurveTo(19, 0, 6, 15); ctx.strokeStyle = '#3a2410'; ctx.lineWidth = 4.4; ctx.stroke();
+      ctx.strokeStyle = '#efe6cf'; ctx.lineWidth = 2.6; ctx.stroke();
+      ctx.strokeStyle = '#f5f5f5'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(6, -15); ctx.lineTo(6 - 7 * pull, 0); ctx.lineTo(6, 15); ctx.stroke();
+      if (k < 0.62) { seg(6 - 7 * pull, 0, 27, 0, '#d7ccc8', 1.6); poly([27, -2.4, 33, 0, 27, 2.4], '#cfd8dc', '#37474f', 0.8); seg(6 - 7 * pull, -2, 6 - 7 * pull - 3, -3.4, '#e53935', 1.4); }
+    } else {
+      rr(-8, -2.6, 28, 5.2, 2, lg(0, -3, 0, 3, [[0, '#8a5a2b'], [1, '#5a3a1a']]), '#2c1a0d', 1);
+      ctx.beginPath(); ctx.moveTo(14, -17); ctx.quadraticCurveTo(24, 0, 14, 17); ctx.strokeStyle = '#2c1a0d'; ctx.lineWidth = 4.6; ctx.stroke(); ctx.strokeStyle = '#6d4c41'; ctx.lineWidth = 2.8; ctx.stroke();
+      ctx.strokeStyle = '#f5f5f5'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(14, -17); ctx.lineTo(14 - 7 * pull, 0); ctx.lineTo(14, 17); ctx.stroke();
+      seg(2, 0, 30, 0, '#546e7a', 1.4);
+      if (k < 0.62) { seg(14 - 7 * pull, 0, 36, 0, '#cfd8dc', 1.8); poly([36, -2.6, 43, 0, 36, 2.6], '#cfd8dc', '#37474f', 0.8); }
+    }
   } else if (idx === 4) {
-    seg(-6, 0, 28, 0, '#2c1a0d', 5); seg(-6, 0, 28, 0, '#6b4423', 3.4);
-    poly([20, -3, 25, -15, 33, -13, 35, 0, 33, 13, 25, 15, 20, 3], lg(20, -15, 35, 15, [[0, '#cfd8dc'], [1, '#607d8b']]), '#263238', 1.3);
+    seg(-10, 0, 44, 0, '#2c1a0d', 4.6); seg(-10, 0, 44, 0, '#8d6e63', 3);
+    poly([42, -2.6, 58, 0, 42, 2.6], '#cfd8dc', '#263238', 1); poly([42, -2, 47, -9, 49, -3], '#90a4ae', '#263238', 0.9); poly([42, 2, 47, 9, 49, 3], '#90a4ae', '#263238', 0.9);
+    seg(30, -2, 30, 2, '#b71c1c', 2.6); seg(-8, 2, -2, 8, '#d7ccc8', 1.2);
+  } else if (idx === 5 || idx === 10) {
+    var jg = idx === 10;
+    seg(-6, 0, 28, 0, '#2c1a0d', 5); seg(-6, 0, 28, 0, jg ? '#4e6b2a' : '#6b4423', 3.4);
+    poly([20, -3, 25, -15, 33, -13, 35, 0, 33, 13, 25, 15, 20, 3], lg(20, -15, 35, 15, jg ? [[0, '#c5e1a5'], [1, '#455a3a']] : [[0, '#cfd8dc'], [1, '#607d8b']]), '#263238', 1.3);
     poly([34, -2, 40, 0, 34, 2], '#90a4ae', '#263238', 0.9);
-    seg(30, -11, 31, 11, 'rgba(255,255,255,.7)', 1.2); seg(18, -4, 18, 4, '#b71c1c', 2.6);
+    seg(30, -11, 31, 11, 'rgba(255,255,255,.7)', 1.2); seg(18, -4, 18, 4, jg ? '#33691e' : '#b71c1c', 2.6);
+    if (!jg) { poly([24, -14, 20, -22, 28, -16], '#f5f0e0', '#6d5f45', 0.9); poly([24, 14, 20, 22, 28, 16], '#f5f0e0', '#6d5f45', 0.9); }
+  } else if (idx === 6) {
+    seg(-3, 0, 12, 0, '#3a2410', 4.6); seg(-3, 0, 12, 0, '#6d4c41', 3);
+    poly([12, -3, 38, -5, 42, 2, 12, 4], steel, '#37474f', 1.2);
+    seg(14, -1, 38, -1, 'rgba(255,255,255,.85)', 1); seg(11, -5, 11, 6, '#8d6e63', 2);
+  } else if (idx === 8) {
+    seg(-6, 0, 42, 0, '#1b3a1e', 4.6); seg(-6, 0, 42, 0, '#8bc34a', 3);
+    seg(8, -2, 8, 2, '#33691e', 1.2); seg(22, -2, 22, 2, '#33691e', 1.2); seg(34, -2, 34, 2, '#33691e', 1.2);
+    seg(-6, 0, -1, 0, '#d7ccc8', 5);
+    if (k >= 0 && k < 0.4) circ(46, 0, 2.2, 'rgba(118,255,3,.9)');
   } else {
     rr(-9, -3.2, 17, 6.4, 2.4, lg(0, -3, 0, 3, [[0, '#a8742f'], [1, '#6b4423']]), '#2c1a0d', 1);
     seg(6, 0, 38, 0, '#1c262c', 4.4); seg(6, 0, 38, 0, '#546e7a', 2.8);
@@ -1951,8 +2059,8 @@ function weaponShape(idx, x, y, ang, s, k) {
   ctx.restore();
 }
 function weaponIcon(idx, X, Y) {
-  var s = idx === 2 ? 0.62 : (idx === 5 ? 0.7 : 0.9);
-  weaponShape(idx, X + (idx === 3 ? -9 : (idx === 2 || idx === 5 ? -17 : -12)), Y + (idx === 3 ? 0 : 11), idx === 3 ? 0 : -0.85, s, -1);
+  var long = idx === 2 || idx === 7 || idx === 4 || idx === 8 || idx === 11, flat = idx === 3 || idx === 9;
+  weaponShape(idx, X + (flat ? (idx === 9 ? -14 : -9) : (long ? -17 : -12)), Y + (flat ? 0 : 11), flat ? 0 : -0.85, long ? 0.62 : (idx === 6 ? 0.8 : 0.9), -1);
 }
 function padIcon(id, X, Y) {
   if (id === 'cap') {
@@ -1997,7 +2105,7 @@ function padIcon(id, X, Y) {
 }
 function padState(p) {
   var lv = G.lv[p.id], lockTxt = padLock(p), mode = padMode(p), w = p.kind === 'w';
-  return { lv: lv, lockTxt: lockTxt, mode: mode, w: w, locked: !!lockTxt, owned: w && lv > 0, max: w ? (lv > 0 && G.eq === p.wi) : lv >= p.max };
+  return { lv: lv, lockTxt: lockTxt, mode: mode, w: w, locked: !!lockTxt, owned: w && lv > 0, max: w ? (lv > 0 && eqI() === p.wi) : lv >= p.max };
 }
 function drawPadFlat(p) {
   var s = padState(p), c = cost(p), paid = G.paid[p.id] || 0, h = PAD_H, X = px(p.x, p.y), Y = py(p.x, p.y), st = s.max ? 'm' : (s.locked ? 'l' : 'n');
@@ -2054,6 +2162,7 @@ function drawPadTop(p) {
     var wd = WEAPONS[p.wi];
     txt(wd.name, X, Y - 38, 12, '#ffffff');
     txt('Dano ' + wd.dmg + '  Alc ' + wd.range, X, Y - 27, 10, '#ffe9a8');
+    if (wd.info) txt(wd.info, X, Y - 49, 10, wd.fx ? FXC[wd.fx] || '#ffffff' : '#ffffff');
   } else txt(p.name + (p.max > 1 ? ' ' + s.lv + '/' + p.max : ''), X, Y - 38, 12, '#ffffff');
 }
 function pill(X, Y, w, fill, label, col) {
@@ -2309,6 +2418,8 @@ function drawShot(s) {
     seg(q[0] - Math.cos(ang) * 14, q[1] - Math.sin(ang) * 14, q[0], q[1], '#d7ccc8', 1.8);
     poly([q[0] + Math.cos(ang) * 6, q[1] + Math.sin(ang) * 6, q[0] + Math.cos(ang + 2.5) * 3, q[1] + Math.sin(ang + 2.5) * 3, q[0] + Math.cos(ang - 2.5) * 3, q[1] + Math.sin(ang - 2.5) * 3], '#cfd8dc', '#37474f', 0.8);
     seg(q[0] - Math.cos(ang) * 14, q[1] - Math.sin(ang) * 14, q[0] - Math.cos(ang + 0.5) * 18, q[1] - Math.sin(ang + 0.5) * 18, '#e53935', 1.4);
+  } else if (s.k === 'blow') {
+    seg(q[0] - Math.cos(ang) * 8, q[1] - Math.sin(ang) * 8, q[0], q[1], '#cddc39', 2); circ(q[0], q[1], 1.6, '#76ff03');
   } else {
     ctx.globalAlpha = 0.5; seg(q[0] - Math.cos(ang) * 26, q[1] - Math.sin(ang) * 26, q[0], q[1], '#ffe082', 3); ctx.globalAlpha = 1;
     seg(q[0] - Math.cos(ang) * 9, q[1] - Math.sin(ang) * 9, q[0], q[1], '#fff8e1', 2); circ(q[0], q[1], 2, '#ffffff', '#ffb300', 0.8);
@@ -2506,7 +2617,7 @@ resize(); initWorld(); makeBears(); load();
 P.hp = pHpMax(); for (var hi0 = 0; hi0 < HUNTERS.length; hi0++) HUNTERS[hi0].hp = hHpMax();
 snowTex = bakeSnow(); campTex = bakeCamp();
 cam.x = px(P.x, P.y); cam.y = py(P.x, P.y) - 20;
-window.__dbg = { mapHasGun: mapHasGun, padOn: padOn, pDmg: pDmg, cookSlots: cookSlots, cookT: cookT, grillMax: grillMax, SLOT_STEP: SLOT_STEP, zoneHas: zoneHas, tigerBody: tigerBody, setWeapon: setWeapon, padMode: padMode, needs: needs, qMax: qMax, flowMul: flowMul, mtype: mtype, VAL: VAL, owned: owned, bestW: bestW, nHunters: nHunters, serve: serve, STEAKP: STEAKP, ARSEGS: ARSEGS, ENTER: ENTER, LEAVE: LEAVE, SLOT0: SLOT0, slotPos: slotPos, spCache: spCache, flies: flies, hunterZone: hunterZone, STY_HS: STY_HS, UNLOAD: UNLOAD, HUNTERS: HUNTERS, WEAPONS: WEAPONS, CASHIER: CASHIER, shots: shots, RSELL: RCOUNTER, USE_S: USE_S, BEAR_MIN: BEAR_MIN, aliveZ: aliveZ, hunterOn: hunterOn, hCap: hCap, curW: curW, padLock: padLock, hint: function () { return hintSell; }, G: G, P: P, HUNTER: HUNTER, cam: cam, bears: bears, meats: meats, queue: queue, customers: customers, PADS: PADS, ZONES: ZONES, ALLSEGS: ALLSEGS, COLS: COLS, rdist: rdist, freeAt: freeAt, pushOut: pushOut, RGRILL: RGRILL, RDESK: RDESK, RCOUNTER: RCOUNTER, USE_D: USE_D, PAD_H: PAD_H, DWELL: DWELL, BT: BT, inCamp: inCamp, hurt: hurt, shk: shk, pHpMax: pHpMax, hHpMax: hHpMax, spCount: function () { return spCount; }, spCache: spCache, statics2: statics, customers2: customers, banner: function () { return banner; }, GATES: GATES, SEGS: SEGS, statics: statics,
+window.__dbg = { hitBear: hitBear, updBears: updBears, updShots: updShots, update: update, draw: draw, mapHasGun: mapHasGun, padOn: padOn, pDmg: pDmg, cookSlots: cookSlots, cookT: cookT, grillMax: grillMax, SLOT_STEP: SLOT_STEP, zoneHas: zoneHas, tigerBody: tigerBody, setWeapon: setWeapon, padMode: padMode, needs: needs, qMax: qMax, flowMul: flowMul, mtype: mtype, VAL: VAL, owned: owned, bestW: bestW, nHunters: nHunters, serve: serve, STEAKP: STEAKP, ARSEGS: ARSEGS, ENTER: ENTER, LEAVE: LEAVE, SLOT0: SLOT0, slotPos: slotPos, spCache: spCache, flies: flies, hunterZone: hunterZone, STY_HS: STY_HS, UNLOAD: UNLOAD, HUNTERS: HUNTERS, WEAPONS: WEAPONS, CASHIER: CASHIER, shots: shots, RSELL: RCOUNTER, USE_S: USE_S, BEAR_MIN: BEAR_MIN, aliveZ: aliveZ, hunterOn: hunterOn, hCap: hCap, curW: curW, padLock: padLock, hint: function () { return hintSell; }, G: G, P: P, HUNTER: HUNTER, cam: cam, bears: bears, meats: meats, queue: queue, customers: customers, PADS: PADS, ZONES: ZONES, ALLSEGS: ALLSEGS, COLS: COLS, rdist: rdist, freeAt: freeAt, pushOut: pushOut, RGRILL: RGRILL, RDESK: RDESK, RCOUNTER: RCOUNTER, USE_D: USE_D, PAD_H: PAD_H, DWELL: DWELL, BT: BT, inCamp: inCamp, hurt: hurt, shk: shk, pHpMax: pHpMax, hHpMax: hHpMax, spCount: function () { return spCount; }, spCache: spCache, statics2: statics, customers2: customers, banner: function () { return banner; }, GATES: GATES, SEGS: SEGS, statics: statics,
   inForest: inForest, travel: travel, pSpeedNow: pSpeedNow, applyWeb: applyWeb, webs: webs, inSwamp: inSwamp, load: load, FSPAWN: FSPAWN, fstatics: fstatics, updPads: updPads, pSpeed: pSpeed,
   update: update, draw: draw, frame: frame, save: save, keys: keys, joy: joy, navTarget: navTarget, capMax: capMax, cost: cost, zoneOpen: zoneOpen,
   consts: { WW: WW, WH: WH, CX0: CX0, CY0: CY0, CX1: CX1, CY1: CY1, STOCK_MAX: STOCK_MAX, GRILL_MAX: GRILL_MAX, FENCE_T: FENCE_T },
