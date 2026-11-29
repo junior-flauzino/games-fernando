@@ -795,25 +795,28 @@ function cashT() { return 0.9 - 0.17 * G.lv.cash2; }
 function qMax() { return QMAX_BASE + G.lv.grill; }
 function flowMul() { return 1 + 0.15 * G.lv.grill + 0.1 * (G.lv.z2 > 0 ? 1 : 0) + 0.1 * (G.lv.z3 > 0 ? 1 : 0) + 0.1 * (G.lv.cashier > 0 ? 1 : 0); }
 function pickWant() {
-  var w = [1, G.lv.z2 > 0 ? 0.6 : 0, G.lv.z3 > 0 ? 0.35 : 0], s = w[0] + w[1] + w[2], r = Math.random() * s;
+  var w = [1, G.lv.z2 > 0 ? 0.6 : 0, G.lv.z3 > 0 ? 0.35 : 0, G.lv.forest > 0 ? 0.15 : 0], s = w[0] + w[1] + w[2] + w[3], r = Math.random() * s;
   if (r < w[0]) return 0;
-  return r < w[0] + w[1] ? 1 : 2;
+  if (r < w[0] + w[1]) return 1;
+  return r < w[0] + w[1] + w[2] ? 2 : 3;
 }
 function spawnCustomer() {
   var c = { x: 1370, y: 640 + rnd(-10, 10), fx: -1, fy: 0, ph: 0, mv: 0, want: 1 + Math.floor(Math.random() * 3), wt: pickWant(), st: 'q', inn: false, wi: 0, t: 0, wait: 0, rad: 11, lx: 1370, ly: 640,
     sty: CUST[Math.floor(Math.random() * CUST.length)] };
   customers.push(c); queue.push(c);
 }
-/* vende ao cliente da frente: leva primeiro o tipo pedido (paga +25%), senao o que houver pelo preco do que levou */
+/* quantidade do tipo pedido no balcao */
+function stockOf(t) { var n = 0, i; for (i = 0; i < G.stock.length; i++) if (mtype(G.stock[i]) === t) n++; return n; }
+function canServe(c) { return stockOf(c.wt) >= c.want; }
+/* vende exatamente a quantidade e o tipo pedidos (paga +25%), sem substituto */
 function serve(c) {
-  var n = Math.min(c.want, G.stock.length), sum = 0, k, idx, v, first = -1, i;
-  for (k = 0; k < n; k++) {
-    idx = -1;
-    for (i = 0; i < G.stock.length; i++) if (mtype(G.stock[i]) === c.wt) { idx = i; break; }
-    if (idx < 0) idx = 0;
-    v = G.stock.splice(idx, 1)[0];
+  var sum = 0, k, i, v, first = -1;
+  for (k = 0; k < c.want; k++) {
+    for (i = 0; i < G.stock.length; i++) if (mtype(G.stock[i]) === c.wt) break;
+    if (i >= G.stock.length) break;
+    v = G.stock.splice(i, 1)[0];
     if (first < 0) first = v;
-    sum += mtype(v) === c.wt ? v * WANT_BONUS : v;
+    sum += v * WANT_BONUS;
   }
   return { sum: Math.round(sum), first: first };
 }
@@ -822,7 +825,8 @@ function updCustomers(dt) {
   hintSell = false; CASHIER.srv = Math.max(0, CASHIER.srv - dt);
   spawnT -= dt;
   if (spawnT <= 0 && queue.length < qMax()) { spawnT = rnd(1.2, 2.5) / flowMul(); spawnCustomer(); }
-  var i, j, c, rem;
+  var i, j, c, rem, target = null;
+  for (i = 0; i < queue.length; i++) if (queue[i].inn && canServe(queue[i])) { target = queue[i]; break; }
   for (i = customers.length - 1; i >= 0; i--) {
     c = customers[i];
     if (c.st === 'q') {
@@ -834,9 +838,9 @@ function updCustomers(dt) {
         var idx = queue.indexOf(c), sp = slotPos(idx);
         rem = moveToward(c, sp.x, sp.y, 115, dt, c.rad);
         if (rem < 2) { c.fx = 0; c.fy = -1; c.mv = 0; }
-        if (idx === 0 && rem < 4) {
+        if (rem < 4) {
           var seller = G.lv.cashier > 0 || (P.down <= 0 && rdist(P, RCOUNTER) <= USE_S);
-          if (G.stock.length > 0 && seller) {
+          if (c === target && seller) {
             c.t += dt; c.wait = 0;
             if (G.lv.cashier > 0) { CASHIER.fx = 0; CASHIER.fy = 1; if (CASHIER.srv <= 0 && c.t < 0.5) CASHIER.srv = Math.min(0.55, cashT() * 0.6); }
             if (c.t >= (G.lv.cashier ? cashT() : 1.2)) {
@@ -848,12 +852,13 @@ function updCustomers(dt) {
               flies.push({ k: 'note', sx: c.x, sy: c.y, sz: 34, tx: CASH.x, ty: CASH.y, tz: 26, t: -0.2, dur: 0.55 });
               if (G.lv.cashier) CASHIER.srv = Math.min(0.6, cashT() * 0.65);
               addText(CASH.x, CASH.y, '+$' + r.sum, '#b9f6ca', 19);
-              queue.shift(); c.st = 'leave'; c.wi = 0;
+              queue.splice(queue.indexOf(c), 1); c.st = 'leave'; c.wi = 0;
             }
           } else {
-            c.t = 0; c.wait += dt;
-            if (G.stock.length > 0 && !seller) hintSell = true;
-            if (c.wait > 70) { queue.shift(); c.st = 'leave'; c.wi = 0; }
+            c.t = 0;
+            if (c === target) { c.wait = 0; if (!seller) hintSell = true; }
+            else c.wait += dt;
+            if (c.wait > 70) { queue.splice(queue.indexOf(c), 1); c.st = 'leave'; c.wi = 0; }
           }
         }
       }
