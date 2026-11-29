@@ -58,7 +58,7 @@ var ARSEGS = [[CX0, ARS_Y, ARS_D0, ARS_Y], [ARS_D1, ARS_Y, ARS_X1, ARS_Y], [ARS_
 var PILLARS = [[700, CY0], [780, CY0], [CX1, 600], [CX1, 680], [ARS_D0, ARS_Y], [ARS_D1, ARS_Y]];
 var ENTER = [{ x: 1134, y: 640 }, { x: 1066, y: 640 }, { x: 960, y: 620 }];
 var LEAVE = [{ x: 960, y: 620 }, { x: 1066, y: 640 }, { x: 1134, y: 640 }, { x: 1370, y: 640 }];
-var QMAX_BASE = 8, VAL = [5, 14, 40], WANT_BONUS = 1.25;
+var QMAX_BASE = 8, VAL = [5, 14, 40, 70], WANT_BONUS = 1.25;
 var ZONES = [
   { x: 60, y: 60, w: 640, h: 280, type: 0, name: 'Área dos Pardos' },
   { x: 800, y: 60, w: 640, h: 280, type: 1, name: 'Área dos Polares' },
@@ -78,7 +78,15 @@ var BT = [
   { name: 'Urso polar', hp: 70, drop: 3, val: 14, L: 27, W: 16, n: 7, aggro: 165, dmg: 15.1, cd: 1.5, spd: 112, ol: '#34456a', claw: '#8f9db5',
     pal: ['#a2b5cb', '#b4c5d9', '#c7d5e6', '#dce6f1', '#f5f9fd'], leg: '#98abc1', snout: '#ffffff', ear: '#e8c9cf' },
   { name: 'Tigre-dentes-de-sabre', cat: true, pounce: true, pr: 120, hp: 260, drop: 4, val: 40, L: 34, W: 12, n: 6, aggro: 235, dmg: 32, cd: 1.7, spd: 138, ol: '#2a1406', claw: '#fff6e0',
-    pal: ['#a85a18', '#c06f20', '#d68629', '#e59b38', '#f2b455'], leg: '#d98a2e', snout: '#fff1d0', ear: '#f0a860' }
+    pal: ['#a85a18', '#c06f20', '#d68629', '#e59b38', '#f2b455'], leg: '#d98a2e', snout: '#fff1d0', ear: '#f0a860' },
+  { name: 'Onça', cat: true, pounce: true, spots: true, fang: 0.4, pr: 135, min: 1, hp: 380, drop: 4, val: 70, L: 30, W: 11, n: 4, aggro: 230, dmg: 38, cd: 1.6, spd: 145, ol: '#2a1406', claw: '#fff6e0',
+    pal: ['#a8741a', '#bf8a24', '#d3a032', '#e4b645', '#f0ca62'], leg: '#d6a038', snout: '#fff3d6', ear: '#e9b050' },
+  { name: 'Pantera', cat: true, pounce: true, spots: true, fang: 0.4, eye: '#b6ff3a', mk: '#3d3d4d', pr: 160, min: 1, hp: 520, drop: 4, val: 110, L: 32, W: 12, n: 3, aggro: 260, dmg: 50, cd: 1.35, spd: 172, ol: '#050507', claw: '#e0e0ea',
+    pal: ['#0d0d11', '#14141a', '#1b1b23', '#25252f', '#30303c'], bel: ['#2a2a33', '#33333e', '#3c3c48'], leg: '#1a1a21', snout: '#4a4a58', ear: '#5a4a58' },
+  { name: 'Jacaré', croc: true, min: 1, hp: 700, drop: 5, val: 160, L: 36, W: 12, n: 3, aggro: 200, dmg: 60, cd: 2.0, spd: 88, ol: '#0f2410', claw: '#fffde7',
+    pal: ['#2c5a2a', '#37702f', '#448a38', '#52a043', '#6bb857'], leg: '#2f6a2c', snout: '#7bc66a', ear: '#2c5a2a' },
+  { name: 'Aranha', spider: true, web: true, wr: 250, bcd: 1.6, min: 1, hp: 450, drop: 5, val: 220, L: 14, W: 14, n: 3, aggro: 280, dmg: 30, cd: 3.2, spd: 125, ol: '#0a0a0a', claw: '#ffffff',
+    pal: ['#1c1416', '#2a1c20', '#3a262a', '#4a3034', '#5c3c40'], leg: '#241a1c', snout: '#7a1010', ear: '#7a1010' }
 ];
 var WEAPONS = [
   { id: 'pedra', name: 'Machado de Pedra', type: 'axe', dmg: 5, cd: 0.8, range: 90, price: 0 },
@@ -166,7 +174,7 @@ function rnd(a, b) { return a + Math.random() * (b - a); }
 function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
 function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
 function mkRng(s) { return function () { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
-function mtype(v) { return v >= VAL[2] ? 2 : (v >= VAL[1] ? 1 : 0); }
+function mtype(v) { return v >= VAL[3] ? 3 : (v >= VAL[2] ? 2 : (v >= VAL[1] ? 1 : 0)); }
 function owned(i) { return G.lv['w' + i] > 0; }
 function bestW() { for (var i = WEAPONS.length - 1; i > 0; i--) if (owned(i)) return i; return 0; }
 function setWeapon(i) { for (var k = 0; k <= i; k++) G.lv['w' + k] = 1; G.eq = i; }
@@ -501,7 +509,7 @@ function placeBear(b, far) {
   }
   if (far && !farFromActors(b.x, b.y, 150)) return false;
   b.hp = b.max; b.dead = false; b.t = 0; b.vx = 0; b.vy = 0; b.ang = rnd(0, TAU);
-  b.tgt = null; b.wind = 0; b.dash = 0; b.cd = rnd(0, 0.8); b.lg = 0; b.mv = 0;
+  b.tgt = null; b.wind = 0; b.dash = 0; b.webAim = false; b.cd = rnd(0, 0.8); b.lg = 0; b.mv = 0;
   return true;
 }
 function makeBears() {
@@ -667,14 +675,19 @@ function updBears(dt) {
       } else if (b.wind > 0) {
         b.wind -= dt; b.mv = 0; b.vx = 0; b.vy = 0;
         if (b.wind <= 0) {
-          if (d.pounce) { b.dash = 0.2; b.cd = d.cd; var pd = Math.max(10, Math.min(dd2 - 30, d.pr)) / 0.2; b.dvx = dx / dd2 * pd; b.dvy = dy / dd2 * pd; }
-          else { b.lg = 1; b.cd = d.cd; if (dd2 < reach + 14 && t.down <= 0) hurt(t, d.dmg * rnd(0.9, 1.1)); }
+          if (b.webAim) {
+            b.webAim = false; b.cd = d.cd; b.lg = 0.5;
+            webs.push({ x: b.x, y: b.y, vx: dx / dd2 * 330, vy: dy / dd2 * 330, t: 0, b: b });
+          } else if (d.pounce) { b.dash = 0.2; b.cd = d.cd; var pd = Math.max(10, Math.min(dd2 - 30, d.pr)) / 0.2; b.dvx = dx / dd2 * pd; b.dvy = dy / dd2 * pd; }
+          else { b.lg = 1; b.cd = d.bcd || d.cd; if (dd2 < reach + 14 && t.down <= 0) hurt(t, d.dmg * rnd(0.9, 1.1)); }
         }
+      } else if (d.web && b.cd <= 0 && dd2 < d.wr && dd2 > reach + 30 && b.z > 2) {
+        b.wind = 0.55; b.webAim = true; b.mv = 0;
       } else if (d.pounce && b.cd <= 0 && dd2 < d.pr && dd2 > reach * 0.8) {
-        b.wind = 0.5; b.mv = 0;
+        b.wind = 0.5; b.mv = 0; b.webAim = false;
       } else if (dd2 > reach) {
         b.mv = 1; b.x += dx / dd2 * d.spd * dt; b.y += dy / dd2 * d.spd * dt; b.ph += dt * d.spd * 0.16; b.vx = 0; b.vy = 0;
-      } else { b.mv = 0; if (b.cd <= 0) b.wind = 0.42; }
+      } else { b.mv = 0; if (b.cd <= 0) { b.wind = 0.42; b.webAim = false; } }
       b.x = clamp(b.x, Zn.x + 35, Zn.x + Zn.w - 35); b.y = clamp(b.y, Zn.y + 40, Zn.y + Zn.h - 35);
       continue;
     }
@@ -1168,7 +1181,8 @@ function heartPath(X, Y, s) {
 var STEAKP = [
   [['#f6e3d8', '#d9625a', '#a83a36', '#8f2f2c', '#5a1a18'], ['#d9b27c', '#b5532f', '#7d2f1c', '#5e2c10', '#3a1a08']],
   [['#fff4f7', '#ffc7d4', '#ee8fa8', '#c46a86', '#7a3550'], ['#f3dede', '#ecb0a8', '#c98a84', '#8f5a58', '#5a3034']],
-  [['#fff0c8', '#ffd983', '#f0a63a', '#b8761a', '#6b4210'], ['#ffe9a8', '#f6c050', '#c47a14', '#8a520c', '#4a2a06']]
+  [['#fff0c8', '#ffd983', '#f0a63a', '#b8761a', '#6b4210'], ['#ffe9a8', '#f6c050', '#c47a14', '#8a520c', '#4a2a06']],
+  [['#f6e8fb', '#d79be6', '#a73fc2', '#6e1f8c', '#3a0b52'], ['#e6c9a4', '#b86a3c', '#80391d', '#55270f', '#2e1405']]
 ];
 function steakExtra(kind, type) {
   var i, c;
@@ -1178,6 +1192,12 @@ function steakExtra(kind, type) {
     ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(-3, 2); ctx.lineTo(1, 2.4); ctx.stroke();
     c = [[-5.8, -2.8], [5.6, 2.2]];
     for (i = 0; i < 2; i++) { starPath(c[i][0], c[i][1], 2.1, 0.6, 4); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.strokeStyle = 'rgba(120,190,255,.9)'; ctx.lineWidth = 0.5; ctx.stroke(); }
+  } else if (type === 3) {
+    c = [[-6.4, -1.2, -0.5], [6.4, 1.4, 0.6]];
+    for (i = 0; i < 2; i++) { ell(c[i][0], c[i][1], 3.1, 1.5, c[i][2], '#43a047', '#1b5e20', 0.6); seg(c[i][0] - 2, c[i][1] + c[i][2], c[i][0] + 2, c[i][1] - c[i][2], '#a5d6a7', 0.5); }
+    ctx.strokeStyle = 'rgba(255,240,255,.8)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(-4, -2.4); ctx.quadraticCurveTo(0, -3.6, 4, -2.2); ctx.stroke();
+    c = [[-1.8, 0.4], [3, -0.6], [0.4, 3]];
+    for (i = 0; i < 3; i++) { starPath(c[i][0], c[i][1], 1.9, 0.5, 4); ctx.fillStyle = '#b9f6ca'; ctx.fill(); ctx.strokeStyle = '#00c853'; ctx.lineWidth = 0.4; ctx.stroke(); }
   } else if (type === 2) {
     ctx.strokeStyle = kind ? 'rgba(255,244,200,.85)' : 'rgba(255,255,255,.9)'; ctx.lineWidth = 0.9; ctx.lineCap = 'round';
     for (i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * 2.7 - 2, -2.3); ctx.quadraticCurveTo(i * 2.7, 0, i * 2.7 + 1.8, 2.3); ctx.stroke(); }
@@ -1205,7 +1225,7 @@ function steakCore(kind, type) {
   }
   steakExtra(kind, type || 0);
 }
-var STEAK_TF = [1, 1.1, 1.34];
+var STEAK_TF = [1, 1.1, 1.34, 1.5];
 function steakDraw(cx, cy, kind, s, type) {
   type = type || 0; s = (s || 1) * STEAK_TF[type];
   var sp = getSp('st' + kind + '_' + type + '_' + Math.round(s * 20), -13.5 * s, -9 * s, 27 * s, 19 * s, function () { ctx.scale(s, s); steakCore(kind, type); }, SP);
@@ -1660,7 +1680,7 @@ function tigerLegs(v, d, front) {
     seg(X, Y - 15, X, Y - 1, d.ol, 8.2); seg(X, Y - 15, X, Y - 1, d.leg, 6);
     seg(X - 1.6, Y - 14, X - 1.6, Y - 5, mixc(d.leg, 0.32), 1.6);
     ctx.fillStyle = '#2a1406'; ctx.fillRect(X - 3, Y - 9, 6, 1.5); ctx.fillRect(X - 3, Y - 5.5, 6, 1.2);
-    ell(X, Y, 4.8, 2.6, 0, TBELLY[0], d.ol, 1);
+    ell(X, Y, 4.8, 2.6, 0, (d.bel || TBELLY)[0], d.ol, 1);
   }
 }
 function tigerTail(v, d) {
@@ -1673,9 +1693,9 @@ function tigerTail(v, d) {
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
   ctx.strokeStyle = d.ol; ctx.lineWidth = 6.2; ctx.stroke();
-  ctx.strokeStyle = '#e59b38'; ctx.lineWidth = 4; ctx.stroke();
-  for (i = 1; i < 8; i += 2) { ctx.beginPath(); ctx.moveTo(pts[i][0] - 2.4, pts[i][1] - 0.6); ctx.lineTo(pts[i][0] + 2.4, pts[i][1] + 0.6); ctx.strokeStyle = '#2a1406'; ctx.lineWidth = 1.6; ctx.stroke(); }
-  circ(pts[8][0], pts[8][1], 2.6, '#2a1406');
+  ctx.strokeStyle = d.pal[3]; ctx.lineWidth = 4; ctx.stroke();
+  for (i = 1; i < 8; i += 2) { ctx.beginPath(); ctx.moveTo(pts[i][0] - 2.4, pts[i][1] - 0.6); ctx.lineTo(pts[i][0] + 2.4, pts[i][1] + 0.6); ctx.strokeStyle = d.mk || '#2a1406'; ctx.lineWidth = 1.6; ctx.stroke(); }
+  circ(pts[8][0], pts[8][1], 2.6, d.mk || '#2a1406');
 }
 function tigerHead(v, d) {
   var hx = Math.cos(v.ang), hy = Math.sin(v.ang), rh = d.W * 0.8, cx = hx * d.L * 0.98, cy = hy * d.L * 0.98, k, c = d.pal, away = (cx + cy) < 0;
@@ -1684,18 +1704,18 @@ function tigerHead(v, d) {
       var q = p3(cx, cy, 14 + k * 3.4), col = c[2 + k], sc = 1 - k * 0.05;
       ell(q[0], q[1], rh * 1.2247 * sc, rh * 0.7071 * sc, 0, rg(q[0] - rh * 0.4, q[1] - rh * 0.3, 1, q[0], q[1], rh * 1.3, [[0, mixc(col, 0.3)], [0.6, col], [1, mixc(col, -0.18)]]), k === 0 ? d.ol : null, 1.2);
     }
-    ctx.strokeStyle = '#2a1406'; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
+    ctx.strokeStyle = d.mk || '#2a1406'; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
     for (var i = -1; i <= 1; i++) { var a = p3(cx - hx * rh * 0.2 - hy * i * rh * 0.3, cy - hy * rh * 0.2 + hx * i * rh * 0.3, 22), b = p3(cx + hx * rh * 0.3 - hy * i * rh * 0.3, cy + hy * rh * 0.3 + hx * i * rh * 0.3, 22); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
   }
   function face() {
     var sn = p3(cx + hx * rh * 0.88, cy + hy * rh * 0.88, 14), tp = p3(cx + hx * rh * 1.28, cy + hy * rh * 1.28, 15), s, b0, e;
-    ell(sn[0], sn[1], rh * 0.66, rh * 0.46, 0, rg(sn[0] - 1.5, sn[1] - 1.5, 1, sn[0], sn[1], rh, [[0, '#ffffff'], [1, TBELLY[1]]]), d.ol, 0.9);
+    ell(sn[0], sn[1], rh * 0.66, rh * 0.46, 0, rg(sn[0] - 1.5, sn[1] - 1.5, 1, sn[0], sn[1], rh, [[0, d.bel ? d.snout : '#ffffff'], [1, (d.bel || TBELLY)[1]]]), d.ol, 0.9);
     ell(tp[0], tp[1], rh * 0.2, rh * 0.14, 0, '#d9677a', d.ol, 0.6);
     for (s = -1; s <= 1; s += 2) {
       b0 = p3(cx + hx * rh * 1.02 - hy * s * rh * 0.34, cy + hy * rh * 1.02 + hx * s * rh * 0.34, 12);
-      poly([b0[0] - 2, b0[1] - 0.5, b0[0] + 2, b0[1] - 0.5, b0[0] + s * 0.8, b0[1] + 13], '#ffffff', '#6b5a48', 0.9);
+      poly([b0[0] - 2, b0[1] - 0.5, b0[0] + 2, b0[1] - 0.5, b0[0] + s * 0.8, b0[1] + 13 * (d.fang || 1)], '#ffffff', '#6b5a48', 0.9);
       e = p3(cx + hx * rh * 0.5 - hy * s * rh * 0.5, cy + hy * rh * 0.5 + hx * s * rh * 0.5, 20);
-      ell(e[0], e[1], 2.7, 1.9, 0, '#ffd23a', '#4a2c05', 0.7); seg(e[0], e[1] - 1.5, e[0], e[1] + 1.5, '#111111', 1);
+      ell(e[0], e[1], 2.7, 1.9, 0, d.eye || '#ffd23a', '#4a2c05', 0.7); seg(e[0], e[1] - 1.5, e[0], e[1] + 1.5, '#111111', 1);
     }
   }
   function ears() {
@@ -1717,19 +1737,26 @@ function tigerBody(d, ang, fr, hit) {
   if (headFirst) tigerHead(v, d); else tigerTail(v, d);
   for (k = 0; k < 5; k++) {
     q = p3(0, 0, 9 + k * 3.4);
-    var sc = 1 - k * 0.04, rx = d.L * sc, ry = d.W * sc * (k < 2 ? 1.04 : 1), col = k < 2 ? TBELLY[k] : c[k];
+    var sc = 1 - k * 0.04, rx = d.L * sc, ry = d.W * sc * (k < 2 ? 1.04 : 1), col = k < 2 ? (d.bel || TBELLY)[k] : c[k];
     ctx.save(); ctx.translate(q[0], q[1]); ctx.transform(C30, S30, -C30, S30, 0, 0); ctx.rotate(ang);
     ctx.fillStyle = rg(-rx * 0.4, -ry * 0.3, 1, 0, 0, rx * 1.25, [[0, mixc(col, 0.26)], [0.6, col], [1, mixc(col, -0.2)]]);
     ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, TAU); ctx.fill();
     if (k === 0) { ctx.strokeStyle = d.ol; ctx.lineWidth = 1.3; ctx.stroke(); }
     if (k === 4) {
       ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.99, ry * 0.99, 0, 0, TAU); ctx.clip();
-      ctx.strokeStyle = '#2a1406'; ctx.lineCap = 'round';
-      for (i = -5; i <= 5; i++) {
+      ctx.strokeStyle = d.mk || '#2a1406'; ctx.lineCap = 'round';
+      if (d.spots) {
+        /* rosetas da onca/pantera (pontos com centro vazado) */
+        for (i = 0; i < 16; i++) {
+          var rx2 = (((i * 37) % 11) / 5 - 1) * rx * 0.82, ry2 = (((i * 53) % 9) / 4 - 1) * ry * 0.7;
+          ctx.lineWidth = 1.8; ctx.beginPath(); ctx.ellipse(rx2, ry2, 3.1, 2.2, 0.4, 0, TAU); ctx.stroke();
+          ctx.fillStyle = d.mk || '#2a1406'; ctx.beginPath(); ctx.arc(rx2 + 0.3, ry2, 0.9, 0, TAU); ctx.fill();
+        }
+      } else for (i = -5; i <= 5; i++) {
         var sx0 = i * rx * 0.17, bend = (i % 2 ? 2.4 : -2.4);
         ctx.lineWidth = 2.6 - Math.abs(i) * 0.12; ctx.beginPath(); ctx.moveTo(sx0 - 1, -ry * 1.05); ctx.quadraticCurveTo(sx0 + bend, 0, sx0 + 1.4, ry * 1.05); ctx.stroke();
       }
-      ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-rx * 0.7, 0); ctx.lineTo(rx * 0.7, 0); ctx.strokeStyle = 'rgba(42,20,6,.45)'; ctx.stroke();
+      if (!d.spots) { ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-rx * 0.7, 0); ctx.lineTo(rx * 0.7, 0); ctx.strokeStyle = 'rgba(42,20,6,.45)'; ctx.stroke(); }
     }
     ctx.restore();
   }
@@ -1737,15 +1764,97 @@ function tigerBody(d, ang, fr, hit) {
   if (!headFirst) tigerHead(v, d); else tigerTail(v, d);
   if (hit) { ctx.globalCompositeOperation = 'source-atop'; ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(-200, -200, 400, 400); ctx.globalCompositeOperation = 'source-over'; }
 }
+/* ---------- jacare ---------- */
+function crocBody(d, ang, fr, hit) {
+  var ph = fr > 0 ? (fr - 1) / 6 * TAU : 0, mv = fr > 0 ? 1 : 0, c = d.pal, hx = Math.cos(ang), hy = Math.sin(ang), headFirst = (hx + hy) < 0, k, i, q, s1, s2;
+  q = p3(0, 0, 2);
+  ctx.save(); ctx.translate(q[0], q[1]); ctx.transform(C30, S30, -C30, S30, 0, 0); ctx.rotate(ang);
+  ctx.fillStyle = 'rgba(10,30,20,.45)'; ctx.beginPath(); ctx.ellipse(0, 0, d.L * 1.5, d.W * 1.5, 0, 0, TAU); ctx.fill(); ctx.restore();
+  function tail() {
+    var pts = [], t, sw = Math.sin(ph * 0.5) * 5 * mv;
+    for (i = 0; i <= 7; i++) { t = i / 7; var gx = -hx * (d.L * 0.8 + t * 34) - hy * (Math.sin(t * 3) * 5 + sw) * t, gy = -hy * (d.L * 0.8 + t * 34) + hx * (Math.sin(t * 3) * 5 + sw) * t; pts.push(p3(gx, gy, 9 - t * 4)); }
+    for (i = 0; i < 7; i++) { var w = 11 * (1 - i / 8) + 2; seg(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], d.ol, w + 2); }
+    for (i = 0; i < 7; i++) seg(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], i % 2 ? c[1] : c[2], 11 * (1 - i / 8) + 0.6);
+  }
+  function head() {
+    var a = p3(hx * d.L * 0.7, hy * d.L * 0.7, 12), b = p3(hx * d.L * 1.75, hy * d.L * 1.75, 10), e, s;
+    seg(a[0], a[1], b[0], b[1], d.ol, 12); seg(a[0], a[1], b[0], b[1], c[3], 9.6);
+    seg(a[0], a[1] - 2, b[0], b[1] - 2, c[4], 4);
+    var nt = p3(hx * d.L * 1.75, hy * d.L * 1.75, 12); circ(nt[0], nt[1], 2.6, c[2], d.ol, 0.8);
+    for (i = 0; i < 5; i++) { var tq = p3(hx * d.L * (0.95 + i * 0.16) - hy * 5.4, hy * d.L * (0.95 + i * 0.16) + hx * 5.4, 8), tq2 = p3(hx * d.L * (0.95 + i * 0.16) + hy * 5.4, hy * d.L * (0.95 + i * 0.16) - hx * 5.4, 8); seg(tq[0], tq[1], tq[0], tq[1] + 2.4, d.claw, 1.1); seg(tq2[0], tq2[1], tq2[0], tq2[1] + 2.4, d.claw, 1.1); }
+    for (s = -1; s <= 1; s += 2) {
+      e = p3(hx * d.L * 0.86 - hy * s * 4.4, hy * d.L * 0.86 + hx * s * 4.4, 19);
+      circ(e[0], e[1], 3.4, c[3], d.ol, 1); circ(e[0], e[1], 1.9, '#ffd23a'); seg(e[0], e[1] - 1.4, e[0], e[1] + 1.4, '#111111', 1);
+    }
+  }
+  /* patas curtas e abertas */
+  for (s1 = -1; s1 <= 1; s1 += 2) for (s2 = -1; s2 <= 1; s2 += 2) {
+    var pa = (s1 * s2 > 0) ? 0 : Math.PI, off = Math.sin(ph + pa) * 4 * mv;
+    var bx0 = hx * (s1 * d.L * 0.5 + off) - hy * s2 * d.W * 0.85, by0 = hy * (s1 * d.L * 0.5 + off) + hx * s2 * d.W * 0.85;
+    var fx0 = bx0 - hy * s2 * 7, fy0 = by0 + hx * s2 * 7, a0 = p3(bx0, by0, 9), a1 = p3(fx0, fy0, 1);
+    seg(a0[0], a0[1], a1[0], a1[1], d.ol, 7.4); seg(a0[0], a0[1], a1[0], a1[1], c[1], 5);
+    ell(a1[0], a1[1], 4.4, 2.4, 0, c[2], d.ol, 0.9);
+  }
+  if (headFirst) head(); else tail();
+  for (k = 0; k < 4; k++) {
+    q = p3(0, 0, 8 + k * 3);
+    var sc = 1 - k * 0.05, rx = d.L * sc, ry = d.W * sc;
+    ctx.save(); ctx.translate(q[0], q[1]); ctx.transform(C30, S30, -C30, S30, 0, 0); ctx.rotate(ang);
+    ctx.fillStyle = rg(-rx * 0.35, -ry * 0.3, 1, 0, 0, rx * 1.2, [[0, mixc(c[k], 0.25)], [0.6, c[k]], [1, mixc(c[k], -0.22)]]);
+    ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, TAU); ctx.fill();
+    if (k === 0) { ctx.strokeStyle = d.ol; ctx.lineWidth = 1.3; ctx.stroke(); }
+    if (k === 3) {
+      ctx.fillStyle = c[0];
+      for (i = -4; i <= 4; i++) for (s = -1; s <= 1; s += 2) { ctx.beginPath(); ctx.ellipse(i * rx * 0.2, s * ry * 0.38, 3.2, 2.4, 0, 0, TAU); ctx.fill(); }
+      ctx.strokeStyle = 'rgba(10,36,16,.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-rx * 0.85, 0); ctx.lineTo(rx * 0.85, 0); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  if (!headFirst) head(); else tail();
+  if (hit) { ctx.globalCompositeOperation = 'source-atop'; ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(-200, -200, 400, 400); ctx.globalCompositeOperation = 'source-over'; }
+}
+/* ---------- aranha ---------- */
+function spiderBody(d, ang, fr, hit) {
+  var ph = fr > 0 ? (fr - 1) / 6 * TAU : 0, mv = fr > 0 ? 1 : 0, c = d.pal, hx = Math.cos(ang), hy = Math.sin(ang), i, q, side;
+  q = p3(0, 0, 2);
+  ctx.save(); ctx.translate(q[0], q[1]); ctx.transform(C30, S30, -C30, S30, 0, 0);
+  ctx.fillStyle = 'rgba(20,10,14,.4)'; ctx.beginPath(); ctx.arc(0, 0, 25, 0, TAU); ctx.fill(); ctx.restore();
+  function legs(front) {
+    var lyr = [-0.42, -0.14, 0.14, 0.42];
+    for (var sd = -1; sd <= 1; sd += 2) for (i = 0; i < 4; i++) {
+      var a = ang + sd * (0.55 + i * 0.42) + (i > 1 ? 0.1 * sd : 0) - (i === 0 ? 0.3 * sd : 0), sw = Math.sin(ph + i * 1.7 + (sd > 0 ? 0 : Math.PI)) * 5 * mv, ca = Math.cos(a), sa = Math.sin(a);
+      var kx = hx * (3 - i * 2.4) + ca * 14, ky = hy * (3 - i * 2.4) + sa * 14, fx = hx * (3 - i * 3) + ca * (27 + sw), fy = hy * (3 - i * 3) + sa * (27 + sw);
+      if (((fx + fy) >= 0) !== front) continue;
+      var b0 = p3(hx * 3, hy * 3, 14), k0 = p3(kx, ky, 26 + Math.max(0, sw) * 0.6), f0 = p3(fx, fy, 0);
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(b0[0], b0[1]); ctx.lineTo(k0[0], k0[1]); ctx.lineTo(f0[0], f0[1]); ctx.strokeStyle = d.ol; ctx.lineWidth = 4.6; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(b0[0], b0[1]); ctx.lineTo(k0[0], k0[1]); ctx.lineTo(f0[0], f0[1]); ctx.strokeStyle = d.leg; ctx.lineWidth = 2.8; ctx.stroke();
+      seg(k0[0] - 1, k0[1] - 0.5, k0[0] + 1, k0[1] - 0.5, '#b9852e', 1.2);
+    }
+  }
+  legs(false);
+  var ab = p3(-hx * 9, -hy * 9, 16), th = p3(hx * 7, hy * 7, 15);
+  ell(ab[0], ab[1], 12.5, 10.5, 0, rg(ab[0] - 4, ab[1] - 5, 1, ab[0], ab[1], 14, [[0, c[4]], [0.6, c[2]], [1, c[0]]]), d.ol, 1.3);
+  poly([ab[0] - 3, ab[1] - 4, ab[0] + 3, ab[1] - 4, ab[0], ab[1], ab[0] + 3, ab[1] + 4, ab[0] - 3, ab[1] + 4, ab[0], ab[1]], '#e53935', null);
+  seg(ab[0] - 7, ab[1] - 1, ab[0] - 3, ab[1] + 1, '#ff8f00', 1.4); seg(ab[0] + 7, ab[1] - 1, ab[0] + 3, ab[1] + 1, '#ff8f00', 1.4);
+  ell(th[0], th[1], 8, 6.6, 0, rg(th[0] - 2, th[1] - 3, 1, th[0], th[1], 9, [[0, c[4]], [1, c[1]]]), d.ol, 1.2);
+  for (side = -1; side <= 1; side += 2) {
+    var ey = p3(hx * 12 - hy * side * 3.4, hy * 12 + hx * side * 3.4, 18), ey2 = p3(hx * 10 - hy * side * 1.6, hy * 10 + hx * side * 1.6, 20), fg = p3(hx * 14 - hy * side * 2, hy * 14 + hx * side * 2, 11);
+    seg(fg[0], fg[1], fg[0], fg[1] + 5, '#e8e0d0', 2.2);
+    circ(ey[0], ey[1], 1.8, '#ff1744', d.ol, 0.5); circ(ey2[0], ey2[1], 1.3, '#ff1744', d.ol, 0.5);
+  }
+  legs(true);
+  if (hit) { ctx.globalCompositeOperation = 'source-atop'; ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(-200, -200, 400, 400); ctx.globalCompositeOperation = 'source-over'; }
+}
 function bearSp(type, ib, fr, hit) {
   var d = BT[type], R = d.L * 1.1 + d.W * 1.2, hw = 1.22 * R + 14, up = 0.707 * R + 42, dn = 0.707 * R + 16;
-  return getSp('b' + type + '_' + ib + '_' + fr + '_' + hit, -hw, -up, hw * 2, up + dn, function () { if (d.cat) tigerBody(d, ib * TAU / 12, fr, hit); else bearBody(d, ib * TAU / 12, fr, hit); }, SPB);
+  return getSp('b' + type + '_' + ib + '_' + fr + '_' + hit, -hw, -up, hw * 2, up + dn, function () { if (d.cat) tigerBody(d, ib * TAU / 12, fr, hit); else if (d.croc) crocBody(d, ib * TAU / 12, fr, hit); else if (d.spider) spiderBody(d, ib * TAU / 12, fr, hit); else bearBody(d, ib * TAU / 12, fr, hit); }, SPB);
 }
 function drawBear(b) {
   var d = BT[b.type], X = px(b.x, b.y), Y = py(b.x, b.y), hx = Math.cos(b.ang), hy = Math.sin(b.ang);
   var ib = ((Math.round(b.ang / (TAU / 12)) % 12) + 12) % 12;
   var fr = b.mv ? 1 + Math.floor((((b.ph / TAU) % 1) + 1) % 1 * 6) % 6 : 0;
-  var sp = bearSp(b.type, ib, fr, b.hit > 0 ? 1 : 0), k = b.wind > 0 ? 1 - b.wind / (d.pounce ? 0.5 : 0.42) : 0, dk = b.dash > 0 ? 1 : 0;
+  var sp = bearSp(b.type, ib, fr, b.hit > 0 ? 1 : 0), k = b.wind > 0 ? 1 - b.wind / (d.pounce ? 0.5 : (b.webAim ? 0.55 : 0.42)) : 0, dk = b.dash > 0 ? 1 : 0;
   var amp = d.pounce ? 20 * b.lg - 8 * k : 11 * b.lg - 4 * k, ox = (hx - hy) * C30 * amp, oy = (hx + hy) * S30 * amp, br = Math.sin(time * 2 + b.ph0) * 0.7;
   shade(X, Y + 2, d.L * 1.2, 0.3);
   if (sp) {
