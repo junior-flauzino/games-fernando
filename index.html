@@ -65,9 +65,9 @@ var ZONES = [
   { x: 1170, y: 730, w: 270, h: 570, type: 2, name: 'Covil dos Tigres' }
 ];
 var BT = [
-  { name: 'Urso pardo', vuln: 1.5, hp: 20, drop: 2, val: 5, L: 21, W: 13, n: 7, aggro: 140, dmg: 8.8, cd: 1.5, spd: 100, ol: '#24140a', claw: '#e8d9c4',
+  { name: 'Urso pardo', hp: 20, drop: 2, val: 5, L: 21, W: 13, n: 7, aggro: 140, dmg: 11, cd: 1.5, spd: 100, ol: '#24140a', claw: '#e8d9c4',
     pal: ['#4f321a', '#62401f', '#755027', '#88602f', '#9b7038'], leg: '#4a2e17', snout: '#c9a27a', ear: '#d9a0a0' },
-  { name: 'Urso polar', vuln: 1.5, hp: 70, drop: 3, val: 14, L: 27, W: 16, n: 7, aggro: 165, dmg: 12.1, cd: 1.5, spd: 112, ol: '#34456a', claw: '#8f9db5',
+  { name: 'Urso polar', hp: 70, drop: 3, val: 14, L: 27, W: 16, n: 7, aggro: 165, dmg: 15.1, cd: 1.5, spd: 112, ol: '#34456a', claw: '#8f9db5',
     pal: ['#a2b5cb', '#b4c5d9', '#c7d5e6', '#dce6f1', '#f5f9fd'], leg: '#98abc1', snout: '#ffffff', ear: '#e8c9cf' },
   { name: 'Tigre-dentes-de-sabre', cat: true, pounce: true, pr: 120, hp: 260, drop: 4, val: 40, L: 34, W: 12, n: 6, aggro: 235, dmg: 32, cd: 1.7, spd: 138, ol: '#2a1406', claw: '#fff6e0',
     pal: ['#a85a18', '#c06f20', '#d68629', '#e59b38', '#f2b455'], leg: '#d98a2e', snout: '#fff1d0', ear: '#f0a860' }
@@ -499,7 +499,6 @@ function hHpMax() { return 90 + 12 * G.lv.train; }
 function zoneHas(z, o) { var Zn = ZONES[z]; return o.x > Zn.x && o.x < Zn.x + Zn.w && o.y > Zn.y && o.y < Zn.y + Zn.h; }
 function validTarget(b, o) { return o.down <= 0 && !inCamp(o.x, o.y, 0) && zoneHas(b.z, o); }
 function hitBear(b, dmg, by) {
-  dmg *= BT[b.type].vuln || 1;
   b.hp -= dmg; b.hit = 0.15;
   addText(b.x + rnd(-8, 8), b.y, '-' + Math.round(dmg), '#ffe14d', 19);
   fxs.push({ x: b.x, y: b.y, t: 0, c: 0 });
