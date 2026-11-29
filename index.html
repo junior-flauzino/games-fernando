@@ -121,6 +121,9 @@ var PADS = [
   { id: 'grill', name: 'Churrasqueira', max: GRILL_LV, base: 100, mul: 1.8, x: 450, y: 470 },
   { id: 'forest', name: 'Trilha da Floresta', max: 1, base: 4000, mul: 1, x: 1040, y: 1080 },
   { id: 'back', name: 'Voltar ao Acampamento', max: 1, base: 0, mul: 1, kind: 't', sc: 1, x: 1790, y: 820 },
+  { id: 'z4', name: 'Área Panteras', max: 1, base: 1000, mul: 1, sc: 1, x: 2780, y: 730 },
+  { id: 'z5', name: 'Área Jacarés', max: 1, base: 3000, mul: 1, sc: 1, x: 2960, y: 730 },
+  { id: 'z6', name: 'Área Aranhas', max: 1, base: 5000, mul: 1, sc: 1, x: 2780, y: 890 },
   { id: 'w0', name: 'Machado de Pedra', max: 1, base: 0, mul: 1, kind: 'w', wi: 0, x: 450, y: 1170 },
   { id: 'w1', name: 'Machado de Gelo', max: 1, base: 90, mul: 1, kind: 'w', wi: 1, x: 625, y: 1170 },
   { id: 'w2', name: 'Lança de Osso', max: 1, base: 220, mul: 1, kind: 'w', wi: 2, x: 800, y: 1170 },
@@ -150,7 +153,7 @@ var cv = document.getElementById('c'), ctx = cv.getContext('2d');
 var vw = 800, vh = 600, dpr = 1, Z = 1;
 
 /* ---------- estado ---------- */
-var G = { money: 0, lv: { cap: 0, dmg: 0, spd: 0, hunter: 0, hunter2: 0, hunter3: 0, train: 0, w0: 1, w1: 0, w2: 0, w3: 0, w4: 0, w5: 0, w6: 1, w7: 0, w8: 0, w9: 0, w10: 0, w11: 0, cashier: 0, cash2: 0, z2: 0, z3: 0, hp: 0, grill: 0, forest: 0, mun: 0 }, eq: 0, eqF: NW, psold: 0, paid: {}, cashAmt: 0,
+var G = { money: 0, lv: { cap: 0, dmg: 0, spd: 0, hunter: 0, hunter2: 0, hunter3: 0, train: 0, w0: 1, w1: 0, w2: 0, w3: 0, w4: 0, w5: 0, w6: 1, w7: 0, w8: 0, w9: 0, w10: 0, w11: 0, cashier: 0, cash2: 0, z2: 0, z3: 0, hp: 0, grill: 0, forest: 0, mun: 0, z4: 0, z5: 0, z6: 0 }, eq: 0, eqF: NW, psold: 0, paid: {}, cashAmt: 0,
   stock: [], inflight: 0, raw: [], rawFly: 0, cooking: [], ck: 0, sold: 0, collected: 0, cooked: 0 };
 var P = { x: 780, y: 650, vx: 0, vy: 0, fx: 0, fy: 1, atk: 0, swing: 0, carry: [], dep: 0, fullT: 0, ph: 0, mv: 0, lx: 780, ly: 650, tx: 0, ty: 0, rad: 13, hp: 100, hurt: 0, down: 0, cmb: 99, dw: 0, dwId: '', eff: 0, web: 0, webCd: 0 };
 function mkHunter(i) {
@@ -247,6 +250,11 @@ function needs(p) {
     case 'w3': if (L.z2 < 1) o.push('Área Polares'); break;
     case 'w4': if (L.z2 < 1) o.push('Área Polares'); if (L.hp < 2) o.push('Armadura 2'); break;
     case 'w5': if (L.z3 < 1) o.push('Covil dos Tigres'); break;
+    case 'z5': if (L.z4 < 1) o.push('Área Panteras'); break;
+    case 'z6': if (L.z5 < 1) o.push('Área Jacarés'); break;
+    case 'w8': case 'w9': if (L.z4 < 1) o.push('Área Panteras'); break;
+    case 'w10': if (L.z5 < 1) o.push('Área Jacarés'); break;
+    case 'w11': if (L.z6 < 1) o.push('Área Aranhas'); break;
   }
   return o;
 }
@@ -279,7 +287,7 @@ function hCap() { return HUNTER_CAP + 2 * G.lv.train; }
 function hDmg() { return 8 * (1 + 0.2 * G.lv.train); }
 function hSpeed() { return 150 * (1 + 0.08 * G.lv.train); }
 function pSpeed() { return 175 * (1 + 0.12 * G.lv.spd); }
-function zoneOpen(z) { return z === 0 || (z > 2 ? G.lv.forest > 0 : G.lv[z === 1 ? 'z2' : 'z3'] > 0); }
+function zoneOpen(z) { return z === 0 || (z > 2 ? (z === 3 ? G.lv.forest > 0 : G.lv['z' + z] > 0) : G.lv[z === 1 ? 'z2' : 'z3'] > 0); }
 function inForest() { return P.x > FSPLIT; }
 function padScene(p) { return p.sc ? 1 : 0; }
 function inSwamp(o) { return zoneHas(SWAMP_Z, o); }
@@ -572,6 +580,8 @@ function load() {
       G.eq = ow;
     } else G.eq = typeof d.eq === 'number' ? Math.max(0, Math.min(NW - 1, d.eq | 0)) : 0;
     G.lv.w0 = 1; G.lv.w6 = 1;
+    /* migracao: saves antigos da floresta tinham as 4 areas abertas; mantem abertas para nao perder nada */
+    if (G.lv.forest > 0 && !(d.lv && typeof d.lv.z4 === 'number')) { G.lv.z4 = 1; G.lv.z5 = 1; G.lv.z6 = 1; }
     if (!owned(G.eq)) G.eq = 0;
     G.eqF = typeof d.eqF === 'number' ? Math.max(NW, Math.min(2 * NW - 1, d.eqF | 0)) : NW;
     if (!owned(G.eqF)) G.eqF = NW;
@@ -2101,6 +2111,9 @@ function padIcon(id, X, Y) {
     ctx.beginPath(); ctx.moveTo(X - 13, Y + 10); ctx.lineTo(X, Y - 11); ctx.lineTo(X + 13, Y + 10); ctx.closePath(); ctx.fillStyle = '#d9822b'; ctx.fill(); ctx.strokeStyle = '#7a430f'; ctx.lineWidth = 1.4; ctx.stroke();
     ctx.beginPath(); ctx.moveTo(X - 4, Y + 10); ctx.lineTo(X, Y + 1); ctx.lineTo(X + 4, Y + 10); ctx.closePath(); ctx.fillStyle = '#5a3210'; ctx.fill();
   } else if (id === 'z2') bearIcon(X, Y + 1, 10.5, '#f5f9fd', '#ffffff', false);
+  else if (id === 'z4') bearIcon(X, Y + 2, 11.5, '#2a2a33', '#6a6a7a', false);
+  else if (id === 'z5') bearIcon(X, Y + 2, 11.5, '#448a38', '#7bc66a', false);
+  else if (id === 'z6') bearIcon(X, Y + 2, 11.5, '#3a262a', '#b02020', false);
   else bearIcon(X, Y + 2, 11.5, '#dbe6f3', '#ffffff', true);
 }
 function padState(p) {
@@ -2311,6 +2324,11 @@ function drawForestBase() {
   gtr(0, 0, 0);
   if (!forestTex) forestTex = bakeForest();
   if (forestTex) ctx.drawImage(forestTex, FX0, FY0, FX1 - FX0, FY1 - FY0); else { ctx.fillStyle = '#3f7a3a'; ctx.fillRect(FX0, FY0, FX1 - FX0, FY1 - FY0); }
+  for (i = 4; i < ZONES.length; i++) if (!zoneOpen(i)) {
+    var Zl = ZONES[i];
+    ctx.fillStyle = 'rgba(20,40,25,.5)'; rrPath(Zl.x, Zl.y, Zl.w, Zl.h, 40); ctx.fill();
+    ctx.setLineDash([14, 10]); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 3; rrPath(Zl.x + 4, Zl.y + 4, Zl.w - 8, Zl.h - 8, 36); ctx.stroke(); ctx.setLineDash([]);
+  }
   ctx.lineWidth = 2;
   for (i = 0; i < 9; i++) {
     var ph = (time * 0.35 + i * 0.37) % 1, rx = 26 + ph * 30, cx = Zs.x + 60 + ((i * 163) % (Zs.w - 120)), cy = Zs.y + 60 + ((i * 97) % (Zs.h - 120));
@@ -2450,6 +2468,7 @@ function drawOverlay() {
   } else {
     for (i = 3; i < ZONES.length; i++) {
       var Zf = ZONES[i], fq = p3(Zf.x + Zf.w / 2, Zf.y + 28, 10);
+      if (!zoneOpen(i)) { var lq = p3(Zf.x + Zf.w / 2, Zf.y + Zf.h / 2, 10); if (seen(lq[0], lq[1], 160)) { lockIcon(lq[0], lq[1] - 14, 2.2); txt(Zf.name + ' bloqueada', lq[0], lq[1] + 32, 17, '#ffffff'); } continue; }
       if (seen(fq[0], fq[1], 160)) txt(Zf.name, fq[0], fq[1], 16, '#fff59d');
     }
   }
