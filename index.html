@@ -58,7 +58,7 @@ var ARSEGS = [[CX0, ARS_Y, ARS_D0, ARS_Y], [ARS_D1, ARS_Y, ARS_X1, ARS_Y], [ARS_
 var PILLARS = [[700, CY0], [780, CY0], [CX1, 600], [CX1, 680], [ARS_D0, ARS_Y], [ARS_D1, ARS_Y]];
 var ENTER = [{ x: 1134, y: 640 }, { x: 1066, y: 640 }, { x: 960, y: 620 }];
 var LEAVE = [{ x: 960, y: 620 }, { x: 1066, y: 640 }, { x: 1134, y: 640 }, { x: 1370, y: 640 }];
-var QMAX_BASE = 8, VAL = [5, 14, 40, 70], WANT_BONUS = 1.25;
+var WANT_MAX = [3, 2, 2, 1], QMAX_BASE = 8, VAL = [5, 14, 40, 70], WANT_BONUS = 1.25;
 var ZONES = [
   { x: 60, y: 60, w: 640, h: 280, type: 0, name: 'Área dos Pardos' },
   { x: 800, y: 60, w: 640, h: 280, type: 1, name: 'Área dos Polares' },
@@ -162,6 +162,7 @@ function mkHunter(i) {
 }
 var HUNTERS = [mkHunter(0), mkHunter(1), mkHunter(2)], HUNTER = HUNTERS[0];
 var COOK = { x: COOK_POS.x, y: COOK_POS.y, fx: 1, fy: 1, ph: 0, mv: 0 };
+var CASHIER2 = { x: 915, y: 446, fx: 0, fy: 1, ph: 0, mv: 0, srv: 0 };
 var CASHIER = { x: CASHIER_POS.x, y: CASHIER_POS.y, fx: 0, fy: 1, ph: 0, mv: 0, srv: 0 };
 var bears = [], meats = [], flies = [], texts = [], fxs = [], smoke = [], customers = [], queue = [], flakes = [];
 var webs = [], fstatics = [], shots = [], statics = [], dirtPatches = [], snowPatches = [], puffs = [], shk = { t: 0, a: 0 }, banner = 0, puffT = 0;
@@ -846,14 +847,44 @@ function depositRaw(o, arr, dt) {
   flies.push({ k: 'raw', sx: o.x, sy: o.y, sz: 30, tx: TRAY.x, ty: TRAY.y, tz: 16, t: 0, dur: 0.32, v: v });
   G.rawFly++; o.dep = 0.11;
 }
+/* tipos de carne que ja podem aparecer nos pedidos */
+function unlockedTypes() { return 1 + (G.lv.z2 > 0 ? 1 : 0) + (G.lv.z3 > 0 ? 1 : 0) + (G.lv.forest > 0 ? 1 : 0); }
+/* limite de cada tipo no balcao: 24, 20, 16 ou 12 conforme os tipos liberados (o total segue 24) */
+function typeLimit() { return STOCK_MAX - 4 * (Math.max(1, unlockedTypes()) - 1); }
+/* quantas carnes de cada tipo ja existem: balcao + em voo + cozinhando */
+function typeCounts() {
+  var n = [0, 0, 0, 0], i;
+  for (i = 0; i < G.stock.length; i++) n[mtype(G.stock[i])]++;
+  for (i = 0; i < flies.length; i++) if (flies[i].k === 'cooked') n[mtype(flies[i].v)]++;
+  for (i = 0; i < G.cooking.length; i++) n[mtype(G.cooking[i].v)]++;
+  return n;
+}
+/* escolhe qual carne crua assar: a mais pedida pela fila, sem passar do limite do tipo; senao ordem de chegada */
+function pickRaw() {
+  var have = typeCounts(), lim = typeLimit(), need = [0, 0, 0, 0], i, t;
+  for (i = 0; i < queue.length; i++) need[queue[i].wt] += queue[i].want;
+  var ok = [], first = -1, best = -1;
+  var tot = have[0] + have[1] + have[2] + have[3], nu = Math.max(1, unlockedTypes()), res = 0;
+  /* reserva dinamica: cada outro tipo liberado com menos de 4 no balcao mantem vagas ate chegar a 4 */
+  for (t = 0; t < nu; t++) res += Math.max(0, 4 - have[t]);
+  for (t = 0; t < 4; t++) ok[t] = have[t] < lim && tot + 1 + (res - (t < nu ? Math.max(0, 4 - have[t]) : 0)) <= STOCK_MAX;
+  for (i = 0; i < G.raw.length; i++) {
+    t = mtype(G.raw[i]);
+    if (!ok[t]) continue;
+    if (first < 0) first = i;
+    if (need[t] - have[t] > 0) { best = i; break; }
+  }
+  return best >= 0 ? best : first;
+}
 function updGrill(dt) {
   var ns = cookSlots(), ct = cookT(), i, c, free = 0;
   /* ordem de chegada: o mais antigo da bandeja entra no primeiro slot livre */
   while (G.cooking.length < ns && G.raw.length > 0 && G.stock.length + G.inflight + G.cooking.length < STOCK_MAX) {
-    var used = {};
+    var used = {}, pk = pickRaw();
+    if (pk < 0) break;
     for (i = 0; i < G.cooking.length; i++) used[G.cooking[i].s] = 1;
     for (free = 0; free < ns && used[free]; free++);
-    G.cooking.push({ v: G.raw.shift(), t: 0, s: free });
+    G.cooking.push({ v: G.raw.splice(pk, 1)[0], t: 0, s: free });
   }
   if (G.cooking.length > 0) {
     smokeT -= dt;
@@ -874,6 +905,8 @@ function updGrill(dt) {
 }
 var SLOT_STEP = 40;
 function slotPos(i) { return { x: SLOT0.x, y: SLOT0.y + i * SLOT_STEP }; }
+/* Caixa Rapido nivel 2 ou mais: segundo vendedor NPC */
+function hasCash2() { return G.lv.cashier > 0 && G.lv.cash2 >= 2; }
 function cashT() { return 0.9 - 0.17 * G.lv.cash2; }
 function qMax() { return QMAX_BASE + G.lv.grill; }
 function flowMul() { return 1 + 0.15 * G.lv.grill + 0.1 * (G.lv.z2 > 0 ? 1 : 0) + 0.1 * (G.lv.z3 > 0 ? 1 : 0) + 0.1 * (G.lv.cashier > 0 ? 1 : 0); }
@@ -884,8 +917,10 @@ function pickWant() {
   return r < w[0] + w[1] + w[2] ? 2 : 3;
 }
 function spawnCustomer() {
-  var c = { x: 1370, y: 640 + rnd(-10, 10), fx: -1, fy: 0, ph: 0, mv: 0, want: 1 + Math.floor(Math.random() * 3), wt: pickWant(), st: 'q', inn: false, wi: 0, t: 0, wait: 0, rad: 11, lx: 1370, ly: 640,
+  var c = { x: 1370, y: 640 + rnd(-10, 10), fx: -1, fy: 0, ph: 0, mv: 0, want: 1, wt: pickWant(), st: 'q', inn: false, wi: 0, t: 0, wait: 0, rad: 11, lx: 1370, ly: 640,
     sty: CUST[Math.floor(Math.random() * CUST.length)] };
+  /* tipos mais caros pedem menos bifes: ate 3, 2, 2 e 1 */
+  c.want = 1 + Math.floor(Math.random() * WANT_MAX[c.wt]);
   customers.push(c); queue.push(c);
 }
 /* quantidade do tipo pedido no balcao */
@@ -905,11 +940,17 @@ function serve(c) {
 }
 var hintSell = false;
 function updCustomers(dt) {
-  hintSell = false; CASHIER.srv = Math.max(0, CASHIER.srv - dt);
+  hintSell = false; CASHIER.srv = Math.max(0, CASHIER.srv - dt); CASHIER2.srv = Math.max(0, CASHIER2.srv - dt);
   spawnT -= dt;
   if (spawnT <= 0 && queue.length < qMax()) { spawnT = rnd(1.2, 2.5) / flowMul(); spawnCustomer(); }
   var i, j, c, rem, target = null;
   for (i = 0; i < queue.length; i++) if (queue[i].inn && canServe(queue[i])) { target = queue[i]; break; }
+  var target2 = null;
+  if (target && hasCash2()) {
+    for (i = queue.indexOf(target) + 1; i < queue.length; i++) {
+      if (queue[i].inn && stockOf(queue[i].wt) >= queue[i].want + (queue[i].wt === target.wt ? target.want : 0)) { target2 = queue[i]; break; }
+    }
+  }
   for (i = customers.length - 1; i >= 0; i--) {
     c = customers[i];
     if (c.st === 'q') {
@@ -923,23 +964,24 @@ function updCustomers(dt) {
         if (rem < 2) { c.fx = 0; c.fy = -1; c.mv = 0; }
         if (rem < 4) {
           var seller = G.lv.cashier > 0 || (P.down <= 0 && rdist(P, RCOUNTER) <= USE_S);
-          if (c === target && seller) {
+          if ((c === target || c === target2) && seller) {
+            var CS = c === target2 ? CASHIER2 : CASHIER;
             c.t += dt; c.wait = 0;
-            if (G.lv.cashier > 0) { CASHIER.fx = 0; CASHIER.fy = 1; if (CASHIER.srv <= 0 && c.t < 0.5) CASHIER.srv = Math.min(0.55, cashT() * 0.6); }
+            if (G.lv.cashier > 0) { CS.fx = 0; CS.fy = 1; if (CS.srv <= 0 && c.t < 0.5) CS.srv = Math.min(0.55, cashT() * 0.6); }
             if (c.t >= (G.lv.cashier ? cashT() : 1.2)) {
               var r = serve(c);
               G.sold++; if (!(G.lv.cashier > 0)) G.psold++;
               G.cashAmt += r.sum;
-              var sx0 = G.lv.cashier ? CASHIER.x : CT.x + CT.w / 2, sy0 = G.lv.cashier ? CASHIER.y : CT.y + CT.d / 2;
+              var sx0 = G.lv.cashier ? CS.x : CT.x + CT.w / 2, sy0 = G.lv.cashier ? CS.y : CT.y + CT.d / 2;
               flies.push({ k: 'give', sx: sx0, sy: sy0, sz: 36, tx: c.x, ty: c.y, tz: 34, t: 0, dur: 0.35, v: r.first });
               flies.push({ k: 'note', sx: c.x, sy: c.y, sz: 34, tx: CASH.x, ty: CASH.y, tz: 26, t: -0.2, dur: 0.55 });
-              if (G.lv.cashier) CASHIER.srv = Math.min(0.6, cashT() * 0.65);
+              if (G.lv.cashier) CS.srv = Math.min(0.6, cashT() * 0.65);
               addText(CASH.x, CASH.y, '+$' + r.sum, '#b9f6ca', 19);
               queue.splice(queue.indexOf(c), 1); c.st = 'leave'; c.wi = 0;
             }
           } else {
             c.t = 0;
-            if (c === target) { c.wait = 0; if (!seller) hintSell = true; }
+            if (c === target || c === target2) { c.wait = 0; if (!seller) hintSell = true; }
             else c.wait += dt;
             if (c.wait > 70) { queue.splice(queue.indexOf(c), 1); c.st = 'leave'; c.wi = 0; }
           }
@@ -2394,6 +2436,7 @@ function dynList() {
     for (i = 0; i < customers.length; i++) { var c = customers[i]; list.push({ d: c.x + c.y, k: 'c', o: c }); }
     list.push({ d: COOK.x + COOK.y, k: 'k', o: COOK });
     if (G.lv.cashier) list.push({ d: CASHIER.x + CASHIER.y, k: 'x', o: CASHIER });
+    if (hasCash2()) list.push({ d: CASHIER2.x + CASHIER2.y, k: 'x', o: CASHIER2 });
     for (i = 0; i < HUNTERS.length; i++) if (hunterOn(i)) list.push({ d: HUNTERS[i].x + HUNTERS[i].y, k: 'h', o: HUNTERS[i] });
   }
   list.push({ d: P.x + P.y, k: 'p', o: P });
@@ -2636,7 +2679,7 @@ resize(); initWorld(); makeBears(); load();
 P.hp = pHpMax(); for (var hi0 = 0; hi0 < HUNTERS.length; hi0++) HUNTERS[hi0].hp = hHpMax();
 snowTex = bakeSnow(); campTex = bakeCamp();
 cam.x = px(P.x, P.y); cam.y = py(P.x, P.y) - 20;
-window.__dbg = { hitBear: hitBear, updBears: updBears, updShots: updShots, update: update, draw: draw, mapHasGun: mapHasGun, padOn: padOn, pDmg: pDmg, cookSlots: cookSlots, cookT: cookT, grillMax: grillMax, SLOT_STEP: SLOT_STEP, zoneHas: zoneHas, tigerBody: tigerBody, setWeapon: setWeapon, padMode: padMode, needs: needs, qMax: qMax, flowMul: flowMul, mtype: mtype, VAL: VAL, owned: owned, bestW: bestW, nHunters: nHunters, serve: serve, STEAKP: STEAKP, ARSEGS: ARSEGS, ENTER: ENTER, LEAVE: LEAVE, SLOT0: SLOT0, slotPos: slotPos, spCache: spCache, flies: flies, hunterZone: hunterZone, STY_HS: STY_HS, UNLOAD: UNLOAD, HUNTERS: HUNTERS, WEAPONS: WEAPONS, CASHIER: CASHIER, shots: shots, RSELL: RCOUNTER, USE_S: USE_S, BEAR_MIN: BEAR_MIN, aliveZ: aliveZ, hunterOn: hunterOn, hCap: hCap, curW: curW, padLock: padLock, hint: function () { return hintSell; }, G: G, P: P, HUNTER: HUNTER, cam: cam, bears: bears, meats: meats, queue: queue, customers: customers, PADS: PADS, ZONES: ZONES, ALLSEGS: ALLSEGS, COLS: COLS, rdist: rdist, freeAt: freeAt, pushOut: pushOut, RGRILL: RGRILL, RDESK: RDESK, RCOUNTER: RCOUNTER, USE_D: USE_D, PAD_H: PAD_H, DWELL: DWELL, BT: BT, inCamp: inCamp, hurt: hurt, shk: shk, pHpMax: pHpMax, hHpMax: hHpMax, spCount: function () { return spCount; }, spCache: spCache, statics2: statics, customers2: customers, banner: function () { return banner; }, GATES: GATES, SEGS: SEGS, statics: statics,
+window.__dbg = { hitBear: hitBear, updBears: updBears, updShots: updShots, update: update, draw: draw, mapHasGun: mapHasGun, padOn: padOn, pDmg: pDmg, cookSlots: cookSlots, cookT: cookT, grillMax: grillMax, SLOT_STEP: SLOT_STEP, zoneHas: zoneHas, tigerBody: tigerBody, setWeapon: setWeapon, padMode: padMode, needs: needs, qMax: qMax, flowMul: flowMul, mtype: mtype, VAL: VAL, owned: owned, bestW: bestW, nHunters: nHunters, serve: serve, STEAKP: STEAKP, ARSEGS: ARSEGS, ENTER: ENTER, LEAVE: LEAVE, SLOT0: SLOT0, slotPos: slotPos, spCache: spCache, flies: flies, hunterZone: hunterZone, STY_HS: STY_HS, UNLOAD: UNLOAD, HUNTERS: HUNTERS, WEAPONS: WEAPONS, CASHIER: CASHIER, CASHIER2: CASHIER2, hasCash2: hasCash2, typeLimit: typeLimit, typeCounts: typeCounts, pickRaw: pickRaw, unlockedTypes: unlockedTypes, WANT_MAX: WANT_MAX, updGrill: updGrill, spawnCustomer: spawnCustomer, shots: shots, RSELL: RCOUNTER, USE_S: USE_S, BEAR_MIN: BEAR_MIN, aliveZ: aliveZ, hunterOn: hunterOn, hCap: hCap, curW: curW, padLock: padLock, hint: function () { return hintSell; }, G: G, P: P, HUNTER: HUNTER, cam: cam, bears: bears, meats: meats, queue: queue, customers: customers, PADS: PADS, ZONES: ZONES, ALLSEGS: ALLSEGS, COLS: COLS, rdist: rdist, freeAt: freeAt, pushOut: pushOut, RGRILL: RGRILL, RDESK: RDESK, RCOUNTER: RCOUNTER, USE_D: USE_D, PAD_H: PAD_H, DWELL: DWELL, BT: BT, inCamp: inCamp, hurt: hurt, shk: shk, pHpMax: pHpMax, hHpMax: hHpMax, spCount: function () { return spCount; }, spCache: spCache, statics2: statics, customers2: customers, banner: function () { return banner; }, GATES: GATES, SEGS: SEGS, statics: statics,
   inForest: inForest, travel: travel, pSpeedNow: pSpeedNow, applyWeb: applyWeb, webs: webs, inSwamp: inSwamp, load: load, FSPAWN: FSPAWN, fstatics: fstatics, updPads: updPads, pSpeed: pSpeed,
   update: update, draw: draw, frame: frame, save: save, keys: keys, joy: joy, navTarget: navTarget, capMax: capMax, cost: cost, zoneOpen: zoneOpen,
   consts: { WW: WW, WH: WH, CX0: CX0, CY0: CY0, CX1: CX1, CY1: CY1, STOCK_MAX: STOCK_MAX, GRILL_MAX: GRILL_MAX, FENCE_T: FENCE_T },
