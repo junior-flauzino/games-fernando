@@ -544,7 +544,7 @@ function placeBear(b, far) {
   if (far && !farFromActors(b.x, b.y, 150)) return false;
   b.hp = b.max; b.dead = false; b.t = 0; b.vx = 0; b.vy = 0; b.ang = rnd(0, TAU);
   b.tgt = null; b.wind = 0; b.dash = 0; b.webAim = false; b.cd = rnd(0, 0.8); b.lg = 0; b.mv = 0;
-  b.slw = 0; b.bld = 0; b.poi = 0; b.tk = 0.5; b.up = 0;
+  b.slw = 0; b.bld = 0; b.poi = 0; b.tk = 0.5; b.up = BT[b.type].croc ? 0 : 1;
   return true;
 }
 function makeBears() {
@@ -1951,7 +1951,7 @@ function drawBear(b) {
     var ec = b.slw > 0 ? FXC.slow : (b.bld > 0 ? FXC.bleed : FXC.poison);
     ctx.globalAlpha = 0.28 + 0.14 * Math.sin(time * 9); ctx.fillStyle = ec; ctx.beginPath(); ctx.ellipse(X, Y + 2, d.L * 1.1 + 6, d.L * 0.62 + 3, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
   }
-  if (b.up < 1) ctx.globalAlpha = 0.5 + b.up * 0.5;
+  if (d.croc && b.up < 1) ctx.globalAlpha = 0.5 + b.up * 0.5;
   if (sp) {
     var sx = d.pounce ? 1 + 0.07 * k + 0.1 * dk : 1 + 0.05 * k, sy = d.pounce ? 1 - 0.14 * k - 0.07 * dk : 1 + 0.12 * k;
     if (dk) oy -= 6;
