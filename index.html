@@ -34,43 +34,72 @@ canvas{display:block;position:fixed;left:0;top:0;width:100vw;height:100vh;height
 
 /* ---------- constantes do mapa (unidades de chao) ---------- */
 var WW = 1500, WH = 1800, KEY = 'cacaTundraV3';
-var CX0 = 400, CY0 = 400, CX1 = 1100, CY1 = 1400;         /* acampamento 700 x 1000 (inclui o arsenal ao sul) */
-var ARS_Y = 1110, ARS_X1 = 870, ARS_D0 = 560, ARS_D1 = 740;  /* arsenal: parede norte em y=1110 (porta entre x 560 e 740), parede leste x=870 */
+/* ---------- geometria por cenario ----------
+   O acampamento da floresta e o da tundra deslocado por (FOX, FOY): mesma planta, mesmas regras.
+   GEO[0] = tundra, GEO[1] = floresta. As variaveis globais abaixo apontam para o cenario ativo (useGeo). */
+var FOX = 1380, FOY = 80;
+function mkGeo(dx, dy) {
+  function o(x, y) { return { x: x + dx, y: y + dy }; }
+  var g = { dx: dx, dy: dy, CX0: 400 + dx, CY0: 400 + dy, CX1: 1100 + dx, CY1: 1400 + dy };
+  g.ARS_Y = 1110 + dy; g.ARS_X1 = 870 + dx; g.ARS_D0 = 560 + dx; g.ARS_D1 = 740 + dx;   /* arsenal: parede norte com porta, parede leste */
+  g.GR = o(640, 560); g.TRAY = o(592, 561); g.COOK_POS = o(618, 528);
+  g.CT = { x: 800 + dx, y: 470 + dy, w: 140, d: 40 };
+  g.CASH = o(1000, 490); g.CASHIER_POS = o(870, 446); g.CASHIER2_POS = o(915, 446); g.SLOT0 = o(870, 556);
+  g.GATES = [
+    { x0: 700 + dx, x1: 780 + dx, c: 740 + dx, inn: o(740, 434), out: o(740, 366) },     /* norte */
+    { y0: 600 + dy, y1: 680 + dy, c: 640 + dy, inn: o(1066, 640), out: o(1134, 640) }    /* leste */
+  ];
+  g.SEGS = [
+    [g.CX0, g.CY0, 700 + dx, g.CY0], [780 + dx, g.CY0, g.CX1, g.CY0],
+    [g.CX1, g.CY0, g.CX1, 600 + dy], [g.CX1, 680 + dy, g.CX1, g.CY1],
+    [g.CX1, g.CY1, g.CX0, g.CY1], [g.CX0, g.CY1, g.CX0, g.CY0]
+  ];
+  g.ARSEGS = [[g.CX0, g.ARS_Y, g.ARS_D0, g.ARS_Y], [g.ARS_D1, g.ARS_Y, g.ARS_X1, g.ARS_Y], [g.ARS_X1, g.ARS_Y, g.ARS_X1, g.CY1]];
+  g.PILLARS = [[700 + dx, g.CY0], [780 + dx, g.CY0], [g.CX1, 600 + dy], [g.CX1, 680 + dy], [g.ARS_D0, g.ARS_Y], [g.ARS_D1, g.ARS_Y]];
+  g.ENTER = [o(1134, 640), o(1066, 640), o(960, 620)];
+  g.LEAVE = [o(960, 620), o(1066, 640), o(1134, 640), o(1370, 640)];
+  g.SPAWN = o(1370, 640);
+  g.RGRILL = { x0: 578 + dx, y0: 541 + dy, x1: 694 + dx, y1: 581 + dy };
+  g.RDESK = { x0: 972 + dx, y0: 469 + dy, x1: 1028 + dx, y1: 511 + dy };
+  g.RCOUNTER = { x0: 800 + dx, y0: 470 + dy, x1: 940 + dx, y1: 510 + dy };
+  g.LEAFSEGS = [[700 + dx, 400 + dy, 700 + dx, 362 + dy], [780 + dx, 400 + dy, 780 + dx, 362 + dy], [1100 + dx, 600 + dy, 1138 + dx, 600 + dy], [1100 + dx, 680 + dy, 1129.3 + dx, 704.3 + dy]];
+  g.UNLOAD = { x: g.GR.x + 32, y: g.GR.y + 42 };
+  g.HOME = [{ x: g.GR.x + 92, y: g.GR.y + 108 }, { x: g.GR.x + 130, y: g.GR.y + 108 }, { x: g.GR.x + 92, y: g.GR.y + 150 }];
+  g.HSTART = [o(720, 650), o(748, 650), o(776, 650)];
+  return g;
+}
+var GEO = [mkGeo(0, 0), mkGeo(FOX, FOY)];
+var CX0, CY0, CX1, CY1, ARS_Y, ARS_X1, ARS_D0, ARS_D1, GR, TRAY, COOK_POS, CT, CASH, CASHIER_POS, SLOT0, GATES, ENTER, LEAVE, SPAWN, RGRILL, RDESK, RCOUNTER, UNLOAD, HOME;
+function useGeo(i) {
+  var g = GEO[i];
+  CX0 = g.CX0; CY0 = g.CY0; CX1 = g.CX1; CY1 = g.CY1; ARS_Y = g.ARS_Y; ARS_X1 = g.ARS_X1; ARS_D0 = g.ARS_D0; ARS_D1 = g.ARS_D1;
+  GR = g.GR; TRAY = g.TRAY; COOK_POS = g.COOK_POS; CT = g.CT; CASH = g.CASH; CASHIER_POS = g.CASHIER_POS; SLOT0 = g.SLOT0;
+  GATES = g.GATES; ENTER = g.ENTER; LEAVE = g.LEAVE; SPAWN = g.SPAWN; RGRILL = g.RGRILL; RDESK = g.RDESK; RCOUNTER = g.RCOUNTER; UNLOAD = g.UNLOAD; HOME = g.HOME;
+}
+useGeo(0);
+var SEGS = GEO[0].SEGS, ARSEGS = GEO[0].ARSEGS, PILLARS = GEO[0].PILLARS;     /* tundra (usados no mundo estatico e nos testes) */
 var C30 = Math.cos(Math.PI / 6), S30 = Math.sin(Math.PI / 6), TAU = Math.PI * 2;
 var FENCE_T = 5, STOCK_MAX = 24, HUNTER_CAP = 6, BEAR_MIN = 4, GRILL_MAX = 30, COOK_T = 1.0, STAKE_STEP = 13, GRILL_LV = 5;
-var GR = { x: 640, y: 560 };                               /* churrasqueira */
-var TRAY = { x: 592, y: 561 };                             /* bandeja de carne crua */
-var COOK_POS = { x: 618, y: 528 };
-var CT = { x: 800, y: 470, w: 140, d: 40 };               /* balcao SALE */
-var CASH = { x: 1000, y: 490 };                            /* caixa */
-var CASHIER_POS = { x: 870, y: 446 };
-var SLOT0 = { x: 870, y: 556 };
-var GATES = [
-  { x0: 700, x1: 780, c: 740, inn: { x: 740, y: 434 }, out: { x: 740, y: 366 } },     /* norte (parede y=400) */
-  { y0: 600, y1: 680, c: 640, inn: { x: 1066, y: 640 }, out: { x: 1134, y: 640 } }    /* leste (parede x=1100) */
-];
-var SEGS = [
-  [CX0, CY0, 700, CY0], [780, CY0, CX1, CY0],
-  [CX1, CY0, CX1, 600], [CX1, 680, CX1, CY1],
-  [CX1, CY1, CX0, CY1], [CX0, CY1, CX0, CY0]
-];
-var ARSEGS = [[CX0, ARS_Y, ARS_D0, ARS_Y], [ARS_D1, ARS_Y, ARS_X1, ARS_Y], [ARS_X1, ARS_Y, ARS_X1, CY1]];
-var PILLARS = [[700, CY0], [780, CY0], [CX1, 600], [CX1, 680], [ARS_D0, ARS_Y], [ARS_D1, ARS_Y]];
-var ENTER = [{ x: 1134, y: 640 }, { x: 1066, y: 640 }, { x: 960, y: 620 }];
-var LEAVE = [{ x: 960, y: 620 }, { x: 1066, y: 640 }, { x: 1134, y: 640 }, { x: 1370, y: 640 }];
 var WANT_MAX = [3, 2, 2, 1], QMAX_BASE = 8, VAL = [5, 14, 40, 70], WANT_BONUS = 1.25;
+/* cenarios: 0 tundra, 1 floresta. a2/a3 = ids das areas "2" e "3" (mesmas regras), VAL = valor das 4 carnes, st = deslocamento do desenho dos bifes,
+   pMul/hHp/hDmg = escala de vida do jogador e de vida/dano dos cacadores (os animais da floresta sao bem mais fortes) */
+var SCN = [
+  { id: 0, f: false, VAL: VAL, a2: 'z2', a3: 'z3', n2: 'Área Polares', n3: 'Covil dos Tigres', st: 0, pMul: 1, hHp: 1, hDmg: 1, title: 'Caça na Tundra' },
+  { id: 1, f: true, VAL: [70, 110, 160, 220], a2: 'z4', a3: 'z5', n2: 'Área Panteras', n3: 'Área Jacarés', st: 4, pMul: 2.5, hHp: 4, hDmg: 7, title: 'Caça na Floresta' }
+];
+var SC = SCN[0], curSc = 0;
 var ZONES = [
   { x: 60, y: 60, w: 640, h: 280, type: 0, name: 'Área dos Pardos' },
   { x: 800, y: 60, w: 640, h: 280, type: 1, name: 'Área dos Polares' },
   { x: 1170, y: 730, w: 270, h: 570, type: 2, name: 'Covil dos Tigres' },
   /* Floresta: mapa separado, bem a leste do acampamento (x >= FSPLIT) */
-  { x: 1980, y: 250, w: 500, h: 380, type: 3, name: 'Onças', f: true },
-  { x: 2560, y: 250, w: 480, h: 380, type: 4, name: 'Panteras', f: true },
-  { x: 1980, y: 970, w: 500, h: 380, type: 5, name: 'Pântano dos Jacarés', f: true },
-  { x: 2560, y: 970, w: 480, h: 380, type: 6, name: 'Aranhas', f: true }
+  { x: 1730, y: 110, w: 600, h: 310, type: 3, name: 'Onças', f: true },
+  { x: 2400, y: 110, w: 660, h: 310, type: 4, name: 'Panteras', f: true },
+  { x: 2680, y: 800, w: 380, h: 360, type: 5, name: 'Pântano dos Jacarés', f: true },
+  { x: 2680, y: 1220, w: 380, h: 340, type: 6, name: 'Aranhas', f: true }
 ];
-var FSPLIT = 1600, FX0 = 1700, FY0 = 100, FX1 = 3100, FY1 = 1500;   /* limites da Floresta */
-var FSPAWN = { x: 1870, y: 700 }, CAMP_BACK = { x: 1040, y: 990 };   /* chegada na floresta / volta ao acampamento */
+var FSPLIT = 1600, FX0 = 1700, FY0 = 100, FX1 = 3100, FY1 = 1600;   /* limites da Floresta */
+var FSPAWN = { x: 780 + FOX, y: 650 + FOY }, CAMP_BACK = { x: 1040, y: 990 };   /* chegada na floresta (dentro do acampamento, como na tundra) / volta ao acampamento */
 var SWAMP_Z = 5, SWAMP_MUL = 0.7, WEB_STUN = 1, WEB_IMM = 3;        /* pantano: 70% da velocidade; teia: 1s presa + 3s de imunidade */
 var BT = [
   { name: 'Urso pardo', hp: 20, drop: 2, val: 5, L: 21, W: 13, n: 7, aggro: 140, dmg: 11, cd: 1.5, spd: 100, ol: '#24140a', claw: '#e8d9c4',
@@ -106,7 +135,6 @@ var WEAPONS = [
 var NW = 6, FXC = { slow: '#4fc3f7', bleed: '#e53935', poison: '#76ff03' };
 var PADS = [
   { id: 'dmg', name: 'Afiar', max: 6, base: 60, mul: 1.9, x: 450, y: 640 },
-  { id: 'mun', name: 'Munição', max: 6, base: 60, mul: 1.9, gun: true, sc: 1, x: 2600, y: 810 },
   { id: 'hp', name: 'Armadura', max: 5, base: 70, mul: 1.7, x: 450, y: 810 },
   { id: 'cap', name: 'Mochila', max: 4, base: 40, mul: 1.8, x: 450, y: 980 },
   { id: 'z2', name: 'Área Polares', max: 1, base: 400, mul: 1, x: 620, y: 460 },
@@ -120,49 +148,58 @@ var PADS = [
   { id: 'z3', name: 'Covil dos Tigres', max: 1, base: 1500, mul: 1, x: 1040, y: 910 },
   { id: 'grill', name: 'Churrasqueira', max: GRILL_LV, base: 100, mul: 1.8, x: 450, y: 470 },
   { id: 'forest', name: 'Trilha da Floresta', max: 1, base: 4000, mul: 1, x: 1040, y: 1080 },
-  { id: 'back', name: 'Voltar ao Acampamento', max: 1, base: 0, mul: 1, kind: 't', sc: 1, x: 1790, y: 820 },
-  { id: 'z4', name: 'Área Panteras', max: 1, base: 1000, mul: 1, sc: 1, x: 2780, y: 730 },
-  { id: 'z5', name: 'Área Jacarés', max: 1, base: 3000, mul: 1, sc: 1, x: 2960, y: 730 },
-  { id: 'z6', name: 'Área Aranhas', max: 1, base: 5000, mul: 1, sc: 1, x: 2780, y: 890 },
   { id: 'w0', name: 'Machado de Pedra', max: 1, base: 0, mul: 1, kind: 'w', wi: 0, x: 450, y: 1170 },
   { id: 'w1', name: 'Machado de Gelo', max: 1, base: 90, mul: 1, kind: 'w', wi: 1, x: 625, y: 1170 },
   { id: 'w2', name: 'Lança de Osso', max: 1, base: 220, mul: 1, kind: 'w', wi: 2, x: 800, y: 1170 },
   { id: 'w3', name: 'Arco de Osso', max: 1, base: 450, mul: 1, kind: 'w', wi: 3, x: 450, y: 1345 },
   { id: 'w4', name: 'Arpão', max: 1, base: 900, mul: 1, kind: 'w', wi: 4, x: 625, y: 1345 },
-  { id: 'w5', name: 'Machado de Guerra Viking', max: 1, base: 1800, mul: 1, kind: 'w', wi: 5, x: 800, y: 1345 },
-  { id: 'w6', name: 'Facão', max: 1, base: 0, mul: 1, kind: 'w', wi: 6, sc: 1, x: 2050, y: 730 },
-  { id: 'w7', name: 'Lança de Bambu', max: 1, base: 600, mul: 1, kind: 'w', wi: 7, sc: 1, x: 2230, y: 730 },
-  { id: 'w8', name: 'Zarabatana', max: 1, base: 1300, mul: 1, kind: 'w', wi: 8, sc: 1, x: 2410, y: 730 },
-  { id: 'w9', name: 'Besta', max: 1, base: 2400, mul: 1, kind: 'w', wi: 9, sc: 1, x: 2050, y: 890 },
-  { id: 'w10', name: 'Machado de Selva', max: 1, base: 4000, mul: 1, kind: 'w', wi: 10, sc: 1, x: 2230, y: 890 },
-  { id: 'w11', name: 'Espingarda de Caça', max: 1, base: 6500, mul: 1, kind: 'w', wi: 11, sc: 1, x: 2410, y: 890 }
+  { id: 'w5', name: 'Machado de Guerra Viking', max: 1, base: 1800, mul: 1, kind: 'w', wi: 5, x: 800, y: 1345 }
 ];
+/* pads da floresta: mesma planta do acampamento da tundra (deslocada por FOX, FOY), precos x7 (areas e armas mantem os precos proprios) */
+(function () {
+  var same = ['dmg', 'hp', 'cap', 'hunter', 'train', 'spd', 'hunter2', 'hunter3', 'cashier', 'cash2', 'grill'], i, k, q, n = PADS.length;
+  function add(o) { o.sc = 1; o.x += FOX; o.y += FOY; PADS.push(o); }
+  for (i = 0; i < same.length; i++) for (k = 0; k < n; k++) if (PADS[k].id === same[i]) {
+    q = {}; for (var key in PADS[k]) q[key] = PADS[k][key];
+    q.mult = 7; add(q);
+  }
+  add({ id: 'mun', name: 'Munição', max: 6, base: 60, mult: 7, mul: 1.9, gun: true, x: 790, y: 1040 });
+  add({ id: 'z4', name: 'Área Panteras', max: 1, base: 1000, mul: 1, x: 620, y: 460 });
+  add({ id: 'z5', name: 'Área Jacarés', max: 1, base: 3000, mul: 1, x: 1040, y: 910 });
+  add({ id: 'z6', name: 'Área Aranhas', max: 1, base: 5000, mul: 1, x: 1040, y: 1250 });
+  add({ id: 'back', name: 'Voltar ao Acampamento', max: 1, base: 0, mul: 1, kind: 't', x: 1040, y: 1080 });
+  var wp = [[450, 1170], [625, 1170], [800, 1170], [450, 1345], [625, 1345], [800, 1345]];
+  for (i = 0; i < NW; i++) add({ id: 'w' + (NW + i), name: WEAPONS[NW + i].name, max: 1, base: WEAPONS[NW + i].price, mul: 1, kind: 'w', wi: NW + i, x: wp[i][0], y: wp[i][1] });
+})();
 var PAD_H = 34, DWELL = 2, EQ_DWELL = 1, USE_D = 42, USE_S = 52;
-var RGRILL = { x0: 578, y0: 541, x1: 694, y1: 581 }, RDESK = { x0: 972, y0: 469, x1: 1028, y1: 511 }, RCOUNTER = { x0: 800, y0: 470, x1: 940, y1: 510 };
-var LEAFSEGS = [[700, 400, 700, 362], [780, 400, 780, 362], [1100, 600, 1138, 600], [1100, 680, 1129.3, 704.3]];
-var ALLSEGS = SEGS.concat(LEAFSEGS, ARSEGS);
-var COLS = [
-  { t: 'r', x0: RGRILL.x0, y0: RGRILL.y0, x1: RGRILL.x1, y1: RGRILL.y1 },
-  { t: 'r', x0: RCOUNTER.x0, y0: RCOUNTER.y0, x1: RCOUNTER.x1, y1: RCOUNTER.y1 },
-  { t: 'r', x0: RDESK.x0, y0: RDESK.y0, x1: RDESK.x1, y1: RDESK.y1 },
-  { t: 'c', x: 618, y: 528, r: 12 },
-  { t: 'c', x: 870, y: 446, r: 14, need: 'cashier' }
-];
+var ALLSEGS = [], COLS = [];
+GEO.forEach(function (g) {
+  ALLSEGS = ALLSEGS.concat(g.SEGS, g.LEAFSEGS, g.ARSEGS);
+  COLS.push({ t: 'r', x0: g.RGRILL.x0, y0: g.RGRILL.y0, x1: g.RGRILL.x1, y1: g.RGRILL.y1 },
+    { t: 'r', x0: g.RCOUNTER.x0, y0: g.RCOUNTER.y0, x1: g.RCOUNTER.x1, y1: g.RCOUNTER.y1 },
+    { t: 'r', x0: g.RDESK.x0, y0: g.RDESK.y0, x1: g.RDESK.x1, y1: g.RDESK.y1 },
+    { t: 'c', x: g.COOK_POS.x, y: g.COOK_POS.y, r: 12 },
+    { t: 'c', x: g.CASHIER_POS.x, y: g.CASHIER_POS.y, r: 14, need: 'cashier' });
+});
 
 var cv = document.getElementById('c'), ctx = cv.getContext('2d');
 var vw = 800, vh = 600, dpr = 1, Z = 1;
 
 /* ---------- estado ---------- */
-var G = { money: 0, lv: { cap: 0, dmg: 0, spd: 0, hunter: 0, hunter2: 0, hunter3: 0, train: 0, w0: 1, w1: 0, w2: 0, w3: 0, w4: 0, w5: 0, w6: 1, w7: 0, w8: 0, w9: 0, w10: 0, w11: 0, cashier: 0, cash2: 0, z2: 0, z3: 0, hp: 0, grill: 0, forest: 0, mun: 0, z4: 0, z5: 0, z6: 0 }, eq: 0, eqF: NW, psold: 0, paid: {}, cashAmt: 0,
-  stock: [], inflight: 0, raw: [], rawFly: 0, cooking: [], ck: 0, sold: 0, collected: 0, cooked: 0 };
-var P = { x: 780, y: 650, vx: 0, vy: 0, fx: 0, fy: 1, atk: 0, swing: 0, carry: [], dep: 0, fullT: 0, ph: 0, mv: 0, lx: 780, ly: 650, tx: 0, ty: 0, rad: 13, hp: 100, hurt: 0, down: 0, cmb: 99, dw: 0, dwId: '', eff: 0, web: 0, webCd: 0 };
+/* cada cenario guarda o seu proprio progresso (dinheiro, niveis, armas, restaurante); G aponta para o do cenario ativo */
+function mkLv() { return { cap: 0, dmg: 0, spd: 0, hunter: 0, hunter2: 0, hunter3: 0, train: 0, w0: 1, w1: 0, w2: 0, w3: 0, w4: 0, w5: 0, w6: 1, w7: 0, w8: 0, w9: 0, w10: 0, w11: 0, cashier: 0, cash2: 0, z2: 0, z3: 0, hp: 0, grill: 0, forest: 0, mun: 0, z4: 0, z5: 0, z6: 0 }; }
+function newSlot() { return { money: 0, lv: mkLv(), eq: 0, eqF: NW, psold: 0, paid: {}, cashAmt: 0, stock: [], raw: [], cooking: [], carry: [] }; }
+var SCS = [newSlot(), newSlot()];
+var G = { money: 0, lv: SCS[0].lv, eq: 0, eqF: NW, ph: 0, psold: 0, paid: SCS[0].paid, cashAmt: 0,
+  stock: SCS[0].stock, inflight: 0, raw: SCS[0].raw, rawFly: 0, cooking: SCS[0].cooking, ck: 0, sold: 0, collected: 0, cooked: 0 };
+var P = { x: 780, y: 650, vx: 0, vy: 0, fx: 0, fy: 1, atk: 0, swing: 0, carry: SCS[0].carry, dep: 0, fullT: 0, ph: 0, mv: 0, lx: 780, ly: 650, tx: 0, ty: 0, rad: 13, hp: 100, hurt: 0, down: 0, cmb: 99, dw: 0, dwId: '', eff: 0, web: 0, webCd: 0 };
 function mkHunter(i) {
   return { idx: i, x: 720 + i * 28, y: 650, fx: 0, fy: 1, carry: [], atk: 0, swing: 0, dep: 0, ph: 0, mv: 0, lx: 720 + i * 28, ly: 650, tx: 0, ty: 0, gate: -1, gs: 0, rad: 12, hp: 90, hurt: 0, down: 0, cmb: 99,
     retreat: false, st: 'hunt', stT: 0, cyc: 0, loaded: 0 };
 }
 var HUNTERS = [mkHunter(0), mkHunter(1), mkHunter(2)], HUNTER = HUNTERS[0];
 var COOK = { x: COOK_POS.x, y: COOK_POS.y, fx: 1, fy: 1, ph: 0, mv: 0 };
-var CASHIER2 = { x: 915, y: 446, fx: 0, fy: 1, ph: 0, mv: 0, srv: 0 };
+var CASHIER2 = { x: GEO[0].CASHIER2_POS.x, y: GEO[0].CASHIER2_POS.y, fx: 0, fy: 1, ph: 0, mv: 0, srv: 0 };
 var CASHIER = { x: CASHIER_POS.x, y: CASHIER_POS.y, fx: 0, fy: 1, ph: 0, mv: 0, srv: 0 };
 var bears = [], meats = [], flies = [], texts = [], fxs = [], smoke = [], customers = [], queue = [], flakes = [];
 var webs = [], fstatics = [], shots = [], statics = [], dirtPatches = [], snowPatches = [], puffs = [], shk = { t: 0, a: 0 }, banner = 0, puffT = 0;
@@ -177,12 +214,14 @@ var STY_HS = [
 ];
 var STY_COOK = { key: 'K', coat: '#f4f4f4', apron: true, hat: 'chef', spat: true, hair: '#4a3020' };
 var STY_CASH = { key: 'X', coat: '#2e9e5a', hat: 'cap', hatCol: '#1f7a43', hair: '#3a2a1a', serve: true };
-var CUST = [];
+var CUST = [], CUSTF = [];     /* clientes: roupa de frio na tundra, roupa leve (bone, sem cachecol) na floresta */
 (function () {
+  var cf = ['#a1671f', '#2e7d5b', '#8a5a9c', '#c4742b', '#4a7a3a', '#b0453a', '#2f7f9a', '#8f8a2e'];
+  var hf = ['#6d4c1e', '#1b5e3a', '#c9a227', '#3e6b2a', '#8d3b2a', '#4a6a2a', '#a07a30', '#2e5e4e'];
   var co = ['#c0392b', '#8e44ad', '#16a085', '#e67e22', '#34495e', '#d35400', '#2980b9', '#7f8c3a'];
   var ha = ['#f1c40f', '#e74c3c', '#ecf0f1', '#1abc9c', '#e74c3c', '#2c3e50', '#f1c40f', '#9b59b6'];
   var sc = ['#ecf0f1', '#f1c40f', '#e74c3c', '#ecf0f1', '#f1c40f', '#ecf0f1', '#e74c3c', '#ecf0f1'];
-  for (var i = 0; i < 8; i++) CUST.push({ key: 'c' + i, coat: co[i], hat: 'beanie', hatCol: ha[i], scarf: sc[i], hair: '#5a3b24' });
+  for (var i = 0; i < 8; i++) { CUST.push({ key: 'c' + i, coat: co[i], hat: 'beanie', hatCol: ha[i], scarf: sc[i], hair: '#5a3b24' }); CUSTF.push({ key: 'fc' + i, coat: cf[i], hat: 'cap', hatCol: hf[i], hair: '#4a2f1c' }); }
 })();
 
 /* ---------- utilidades ---------- */
@@ -206,52 +245,53 @@ function eqI() { return inForest() ? G.eqF : G.eq; }
 function cost(p) {
   if (p.kind === 't') return 0;
   if (p.kind === 'w') return WEAPONS[p.wi].price;
-  return Math.round(p.base * Math.pow(p.mul, G.lv[p.id]));
+  return Math.round(p.base * Math.pow(p.mul, G.lv[p.id])) * (p.mult || 1);
 }
 function nHunters() { return (G.lv.hunter > 0 ? 1 : 0) + (G.lv.hunter2 > 0 ? 1 : 0) + (G.lv.hunter3 > 0 ? 1 : 0); }
 /* requisitos de evolucao: lista do que falta para comprar o PROXIMO nivel (so vale para niveis novos) */
 function needs(p) {
-  var L = G.lv, lv = L[p.id], o = [], t, n;
-  switch (p.id) {
+  var L = G.lv, id = p.id, sc = padScene(p), a2 = SCN[sc].a2, a3 = SCN[sc].a3, n2 = SCN[sc].n2, n3 = SCN[sc].n3, o = [], t, n;
+  if (id === a2) id = 'z2'; else if (id === a3) id = 'z3';      /* na floresta as areas 2 e 3 seguem as mesmas regras da tundra */
+  var lv = L[p.id];
+  switch (id) {
     case 'cap': if (lv >= 1 && L.spd < lv) o.push('Botas ' + lv); break;
     case 'hp': if (lv >= 1 && L.cap < lv) o.push('Mochila ' + lv); break;
     case 'spd': if (lv >= 2 && L.dmg < lv - 1) o.push('Afiar ' + (lv - 1)); break;
-    case 'dmg': t = Math.floor(lv / 2); if (bestW(0) < t) o.push(WEAPONS[t].name); break;
+    case 'dmg': t = Math.floor(lv / 2); if (bestW(sc) < sc * NW + t) o.push(WEAPONS[sc * NW + t].name); break;
     case 'mun':
       t = gunIdx(); n = Math.ceil((lv + 1) * t.length / p.max);
       if (nGunsOwned() < n) o.push(WEAPONS[t[Math.min(t.length, n) - 1]].name);
       break;
     case 'z2': if (L.cap < 2) o.push('Mochila 2'); if (L.hp < 1) o.push('Armadura 1'); if (L.hunter < 1) o.push('Caçador 1'); break;
-    case 'z3': if (L.z2 < 1) o.push('Área Polares'); if (L.hp < 3) o.push('Armadura 3'); if (L.train < 2) o.push('Treino 2'); if (L.cashier < 1) o.push('Caixa NPC'); break;
+    case 'z3': if (L[a2] < 1) o.push(n2); if (L.hp < 3) o.push('Armadura 3'); if (L.train < 2) o.push('Treino 2'); if (L.cashier < 1) o.push('Caixa NPC'); break;
     case 'grill':
       t = lv + 1;
       if (t >= 2 && L.cap < 1) o.push('Mochila 1');
       if (t >= 3 && L.cashier < 1) o.push('Caixa NPC');
-      if (t >= 4 && L.z2 < 1) o.push('Área Polares');
-      if (t >= 5 && L.z3 < 1) o.push('Covil dos Tigres');
+      if (t >= 4 && L[a2] < 1) o.push(n2);
+      if (t >= 5 && L[a3] < 1) o.push(n3);
       break;
     case 'cash2': if (L.cashier < 1) o.push('Caixa NPC'); break;
     case 'cashier': if (G.psold < 10) o.push('10 vendas (' + G.psold + '/10)'); break;
-    case 'hunter2': if (L.z2 < 1) o.push('Área Polares'); break;
-    case 'hunter3': if (L.z3 < 1) o.push('Covil dos Tigres'); break;
+    case 'hunter2': if (L[a2] < 1) o.push(n2); break;
+    case 'hunter3': if (L[a3] < 1) o.push(n3); break;
     case 'train':
       t = lv + 1; n = nHunters();
       if (L.hunter < 1) o.push('Caçador 1');
-      else if (!(n >= t || (t >= 3 && t <= 4 && L.z2 >= 1) || (t === 5 && L.z3 >= 1))) o.push(t <= 2 ? t + ' caçadores' : (t === 3 ? '3 caçadores ou Polares' : (t === 4 ? 'Área Polares' : 'Covil dos Tigres')));
+      else if (!(n >= t || (t >= 3 && t <= 4 && L[a2] >= 1) || (t === 5 && L[a3] >= 1))) o.push(t <= 2 ? t + ' caçadores' : (t === 3 ? '3 caçadores ou ' + n2.replace('Área ', '') : (t === 4 ? n2 : n3)));
       break;
     case 'forest':
       for (t = 0; t < PADS.length; t++) {
         n = PADS[t];
-        if (n.sc || n.gun || n.id === 'forest') continue;
+        if (padScene(n) !== sc || n.gun || n.id === 'forest') continue;
         if (n.kind === 'w' ? L[n.id] < 1 : L[n.id] < n.max) o.push(n.name + (n.max > 1 ? ' ' + n.max : ''));
       }
       if (o.length > 2) o = ['tudo no MÁX', 'faltam ' + o.length];
       break;
     case 'w2': if (L.dmg < 1) o.push('Afiar 1'); break;
-    case 'w3': if (L.z2 < 1) o.push('Área Polares'); break;
-    case 'w4': if (L.z2 < 1) o.push('Área Polares'); if (L.hp < 2) o.push('Armadura 2'); break;
-    case 'w5': if (L.z3 < 1) o.push('Covil dos Tigres'); break;
-    case 'z5': if (L.z4 < 1) o.push('Área Panteras'); break;
+    case 'w3': if (L.z2 < 1) o.push(n2); break;
+    case 'w4': if (L.z2 < 1) o.push(n2); if (L.hp < 2) o.push('Armadura 2'); break;
+    case 'w5': if (L.z3 < 1) o.push(n3); break;
     case 'z6': if (L.z5 < 1) o.push('Área Jacarés'); break;
     case 'w8': case 'w9': if (L.z4 < 1) o.push('Área Panteras'); break;
     case 'w10': if (L.z5 < 1) o.push('Área Jacarés'); break;
@@ -285,10 +325,11 @@ function cookSlots() { return 1 + G.lv.grill; }
 function cookT() { return COOK_T * (1 - 0.08 * Math.max(0, G.lv.grill - 1)); }
 function hunterOn(i) { return G.lv[i === 0 ? 'hunter' : 'hunter' + (i + 1)] > 0; }
 function hCap() { return HUNTER_CAP + 2 * G.lv.train; }
-function hDmg() { return 8 * (1 + 0.2 * G.lv.train); }
+function hDmg() { return 8 * SC.hDmg * (1 + 0.2 * G.lv.train); }
 function hSpeed() { return 150 * (1 + 0.08 * G.lv.train); }
 function pSpeed() { return 175 * (1 + 0.12 * G.lv.spd); }
-function zoneOpen(z) { return z === 0 || (z > 2 ? (z === 3 ? G.lv.forest > 0 : G.lv['z' + z] > 0) : G.lv[z === 1 ? 'z2' : 'z3'] > 0); }
+function zoneOpen(z) { return z === 0 || z === 3 || (z > 2 ? G.lv['z' + z] > 0 : G.lv[z === 1 ? 'z2' : 'z3'] > 0); }
+function zoneSc(z) { return z > 2 ? 1 : 0; }
 function inForest() { return P.x > FSPLIT; }
 function padScene(p) { return p.sc ? 1 : 0; }
 function inSwamp(o) { return zoneHas(SWAMP_Z, o); }
@@ -298,8 +339,38 @@ function clampW(o, m) {
   o.x = clamp(o.x, (f ? FX0 : 0) + m, (f ? FX1 : WW) - m); o.y = clamp(o.y, (f ? FY0 : 0) + m, (f ? FY1 : WH) - m);
 }
 function snapCam() { cam.x = px(P.x, P.y); cam.y = py(P.x, P.y) - 20; }
+/* guarda o estado ativo no slot do cenario atual (carnes em voo voltam para a bandeja / o balcao) */
+function stashSlot() {
+  var i, f;
+  for (i = 0; i < flies.length; i++) { f = flies[i]; if (f.k === 'raw') G.raw.push(f.v); else if (f.k === 'cooked') G.stock.push(f.v); }
+  flies.length = 0; G.inflight = 0; G.rawFly = 0;
+  /* carne que os cacadores carregavam vai para a bandeja do cenario que fica */
+  for (i = 0; i < HUNTERS.length; i++) { while (HUNTERS[i].carry.length) G.raw.push(HUNTERS[i].carry.shift()); }
+  stashFields();
+}
+function stashFields() {
+  var s = SCS[curSc];
+  s.money = G.money; s.lv = G.lv; s.eq = G.eq; s.eqF = G.eqF; s.psold = G.psold; s.paid = G.paid; s.cashAmt = G.cashAmt;
+  s.stock = G.stock; s.raw = G.raw; s.cooking = G.cooking; s.carry = P.carry;
+}
+/* ativa um cenario: restaura o slot dele em G, posiciona restaurante, equipe e cacadores */
+function bindScene(i) {
+  var s = SCS[i], k, g = GEO[i], h;
+  curSc = i; SC = SCN[i]; VAL = SC.VAL; useGeo(i);
+  G.ph = i; G.money = s.money; G.lv = s.lv; G.eq = s.eq; G.eqF = s.eqF; G.psold = s.psold; G.paid = s.paid; G.cashAmt = s.cashAmt;
+  G.stock = s.stock; G.raw = s.raw; G.cooking = s.cooking; P.carry = s.carry; G.ck = 0; G.inflight = 0; G.rawFly = 0;
+  flies.length = 0; customers.length = 0; queue.length = 0; smoke.length = 0; spawnT = 2;
+  COOK.x = COOK_POS.x; COOK.y = COOK_POS.y; CASHIER.x = CASHIER_POS.x; CASHIER.y = CASHIER_POS.y; CASHIER2.x = g.CASHIER2_POS.x; CASHIER2.y = g.CASHIER2_POS.y;
+  for (k = 0; k < HUNTERS.length; k++) {
+    h = HUNTERS[k]; h.x = h.lx = g.HSTART[k].x; h.y = h.ly = g.HSTART[k].y;
+    h.carry = []; h.st = 'hunt'; h.stT = 0; h.gate = -1; h.gs = 0; h.down = 0; h.retreat = false; h.hurt = 0; h.cmb = 99; h.loaded = 0; h.hp = hHpMax();
+  }
+  P.hp = pHpMax(); P.down = 0; P.hurt = 0;
+}
+function switchTo(i) { if (i === curSc) return; stashSlot(); bindScene(i); }
 function travel(toForest) {
   var d = toForest ? FSPAWN : CAMP_BACK, i;
+  switchTo(toForest ? 1 : 0);
   P.x = d.x; P.y = d.y; P.lx = P.x; P.ly = P.y; P.vx = 0; P.vy = 0; P.dw = 0; P.dwId = ''; P.web = 0; P.mv = 0;
   for (i = 0; i < bears.length; i++) if (bears[i].tgt === P) { bears[i].tgt = null; bears[i].wind = 0; bears[i].dash = 0; }
   webs.length = 0; snapCam();
@@ -307,7 +378,7 @@ function travel(toForest) {
   addText(P.x, P.y, toForest ? 'Floresta!' : 'Acampamento!', '#b9f6ca', 22);
   banner = 0; fmsgT = toForest ? 9 : 0; save();
 }
-function inCamp(x, y, m) { return x > CX0 - m && x < CX1 + m && y > CY0 - m && y < CY1 + m; }
+function inCamp(x, y, m) { var g = GEO[x > FSPLIT ? 1 : 0]; return x > g.CX0 - m && x < g.CX1 + m && y > g.CY0 - m && y < g.CY1 + m; }
 function dist2(ax, ay, bx, by) { return (ax - bx) * (ax - bx) + (ay - by) * (ay - by); }
 function addText(x, y, s, col, size) { texts.push({ x: x, y: y, s: s, col: col || '#fff', size: size || 18, t: 0 }); }
 var sT = 0, sB = 0;
@@ -415,8 +486,9 @@ function navTarget(o, tx, ty) {
   if (oi === ti) {
     o.gate = -1; o.gs = 0;
     if (!oi && crossesCamp(o.x, o.y, tx, ty)) {
-      if (o.x > 690 && o.x < 790 && o.y > 330 && o.y < 400) return [740, 318];
-      if (o.x > 1095 && o.x < 1175 && o.y > 585 && o.y < 715) return [1192, 640];
+      var gx = GEO[curSc].dx, gy = GEO[curSc].dy;
+      if (o.x > 690 + gx && o.x < 790 + gx && o.y > 330 + gy && o.y < 400 + gy) return [740 + gx, 318 + gy];
+      if (o.x > 1095 + gx && o.x < 1175 + gx && o.y > 585 + gy && o.y < 715 + gy) return [1192 + gx, 640 + gy];
       var cs = [[CX0 - 48, CY0 - 48], [CX1 + 48, CY0 - 48], [CX1 + 48, CY1 + 48], [CX0 - 48, CY1 + 48]];
       var bc = cs[0], bs = 1e12;
       for (i = 0; i < 4; i++) {
@@ -445,11 +517,11 @@ function navTarget(o, tx, ty) {
 }
 
 /* ---------- mundo estatico ---------- */
-function addStatic(k, x, y, extra) {
+function addStatic(k, x, y, extra, list) {
   var it = extra || {};
   it.k = k; it.x = x; it.y = y; it.d = x + y; it.ix = px(x, y); it.iy = py(x, y);
   if (!it.cr) it.cr = 40;
-  statics.push(it);
+  (list || statics).push(it);
   return it;
 }
 function mkTree(x, y, r) {
@@ -468,31 +540,35 @@ function mkTree(x, y, r) {
   segs.push([lean, -H, topx, topy, 3.2]); tips.push([topx, topy]);
   return addStatic('tree', x, y, { segs: segs, tips: tips, cr: 90 });
 }
-function initWorld() {
-  var r = mkRng(12345), i, j, x, y;
-  /* estacas da palicada */
-  var ALLF = SEGS.concat(ARSEGS);
+/* cerca (estacas ou bambus), pilares, folhas das porteiras e estacoes de um acampamento; th = tema da floresta */
+function buildCamp(g, list, r, th) {
+  var i, j, x, y, ALLF = g.SEGS.concat(g.ARSEGS), ex = th ? { f: 1 } : null;
+  function mk(o) { if (th) o.f = 1; return o; }
   for (var s = 0; s < ALLF.length; s++) {
     var sg = ALLF[s], dx = sg[2] - sg[0], dy = sg[3] - sg[1], len = Math.sqrt(dx * dx + dy * dy), n = Math.max(1, Math.round(len / STAKE_STEP));
     for (i = 0; i <= n; i++) {
       x = sg[0] + dx * i / n; y = sg[1] + dy * i / n;
       var skip = false;
-      for (j = 0; j < PILLARS.length; j++) if (dist2(x, y, PILLARS[j][0], PILLARS[j][1]) < 81) skip = true;
-      for (j = 0; j < statics.length; j++) if (statics[j].k === 'post' && dist2(x, y, statics[j].x, statics[j].y) < 16) skip = true;
-      if (!skip) addStatic('post', x, y, { h: 34 + Math.floor(r() * 4) * 1.6, tip: 12 + r() * 3, cr: 14 });
+      for (j = 0; j < g.PILLARS.length; j++) if (dist2(x, y, g.PILLARS[j][0], g.PILLARS[j][1]) < 81) skip = true;
+      for (j = 0; j < list.length; j++) if (list[j].k === 'post' && dist2(x, y, list[j].x, list[j].y) < 16) skip = true;
+      if (!skip) addStatic('post', x, y, mk({ h: 34 + Math.floor(r() * 4) * 1.6, tip: 12 + r() * 3, cr: 14 }), list);
     }
   }
-  for (i = 0; i < PILLARS.length; i++) addStatic('pillar', PILLARS[i][0], PILLARS[i][1], { cr: 20, big: true });
+  for (i = 0; i < g.PILLARS.length; i++) addStatic('pillar', g.PILLARS[i][0], g.PILLARS[i][1], mk({ cr: 20, big: true }), list);
   /* folhas das porteiras (norte totalmente aberta, leste entreaberta) */
-  addStatic('leaf', 700, CY0, { dx: 0, dy: -1, cr: 50 });
-  addStatic('leaf', 780, CY0, { dx: 0, dy: -1, cr: 50 });
-  addStatic('leaf', CX1, 600, { dx: 1, dy: 0, cr: 50 });
-  addStatic('leaf', CX1, 680, { dx: 0.77, dy: 0.64, cr: 50 });
+  addStatic('leaf', 700 + g.dx, g.CY0, mk({ dx: 0, dy: -1, cr: 50 }), list);
+  addStatic('leaf', 780 + g.dx, g.CY0, mk({ dx: 0, dy: -1, cr: 50 }), list);
+  addStatic('leaf', g.CX1, 600 + g.dy, mk({ dx: 1, dy: 0, cr: 50 }), list);
+  addStatic('leaf', g.CX1, 680 + g.dy, mk({ dx: 0.77, dy: 0.64, cr: 50 }), list);
   /* estacoes */
-  addStatic('grill', GR.x, GR.y, { cr: 90 });
-  addStatic('counter', CT.x + CT.w / 2, CT.y + CT.d / 2, { cr: 120 });
-  addStatic('desk', CASH.x, CASH.y, { cr: 70 });
-  addStatic('sign', (ARS_D0 + ARS_D1) / 2, ARS_Y, { cr: 130 });
+  addStatic('grill', g.GR.x, g.GR.y, { cr: 90 }, list);
+  addStatic('counter', g.CT.x + g.CT.w / 2, g.CT.y + g.CT.d / 2, { cr: 120 }, list);
+  addStatic('desk', g.CASH.x, g.CASH.y, { cr: 70 }, list);
+  addStatic('sign', (g.ARS_D0 + g.ARS_D1) / 2, g.ARS_Y, { cr: 130 }, list);
+}
+function initWorld() {
+  var r = mkRng(12345), i, j, x, y;
+  buildCamp(GEO[0], statics, r, false);
   /* arvores secas fora do acampamento e das areas de caca */
   var tries = 0, cnt = 0;
   while (cnt < 58 && tries < 2000) {
@@ -508,15 +584,18 @@ function initWorld() {
     mkTree(x, y, r); COLS.push({ t: 'c', x: x, y: y, r: 9 }); cnt++;
   }
   statics.sort(function (a, b) { return a.d - b.d; });
-  /* arvores verdes da floresta: fora das 4 areas e do corredor central */
-  var fr = mkRng(5151), ft = 0, ft2 = 0;
+  /* acampamento da floresta (mesma planta) e arvores verdes: fora do acampamento, do corredor dos clientes e das 4 areas */
+  buildCamp(GEO[1], fstatics, mkRng(2468), true);
+  var fr = mkRng(5151), ft = 0, ft2 = 0, gf = GEO[1];
   while (ft < 46 && ft2 < 3000) {
     ft2++;
     x = FX0 + 40 + fr() * (FX1 - FX0 - 80); y = FY0 + 40 + fr() * (FY1 - FY0 - 80);
-    if (y > 630 && y < 970) continue;
+    if (inCamp(x, y, 70)) continue;
+    if (x > gf.CX1 - 10 && y > gf.SPAWN.y - 110 && y < gf.SPAWN.y + 110) continue;
+    if (x > gf.dx + 650 && x < gf.dx + 830 && y < gf.CY0 + 10) continue;
     var fbad = false;
     for (j = 0; j < ZONES.length; j++) { var Zf = ZONES[j]; if (Zf.f && x > Zf.x - 40 && x < Zf.x + Zf.w + 40 && y > Zf.y - 40 && y < Zf.y + Zf.h + 40) fbad = true; }
-    for (j = 0; j < fstatics.length; j++) if (dist2(x, y, fstatics[j].x, fstatics[j].y) < 70 * 70) fbad = true;
+    for (j = 0; j < fstatics.length; j++) if (fstatics[j].k === 'ftree' && dist2(x, y, fstatics[j].x, fstatics[j].y) < 70 * 70) fbad = true;
     if (fbad) continue;
     fstatics.push({ k: 'ftree', x: x, y: y, d: x + y, ix: px(x, y), iy: py(x, y), cr: 80, v: ft % 3 });
     COLS.push({ t: 'c', x: x, y: y, r: 10 }); ft++;
@@ -564,6 +643,7 @@ function initFlakes() {
       vy: [rnd(18, 30), rnd(34, 55), rnd(70, 105)][l], ph: rnd(0, 6.28), w: [8, 14, 24][l] });
   }
 }
+var FKEYS = ['w6', 'w7', 'w8', 'w9', 'w10', 'w11', 'z4', 'z5', 'z6', 'mun'];
 function load() {
   try {
     var raw = localStorage.getItem(KEY);
@@ -586,19 +666,41 @@ function load() {
     if (!owned(G.eq)) G.eq = 0;
     G.eqF = typeof d.eqF === 'number' ? Math.max(NW, Math.min(2 * NW - 1, d.eqF | 0)) : NW;
     if (!owned(G.eqF)) G.eqF = NW;
-    if (G.lv.forest > 0 && d.ph === 1) { P.x = FSPAWN.x; P.y = FSPAWN.y; P.lx = P.x; P.ly = P.y; }
     G.psold = typeof d.psold === 'number' ? Math.max(0, d.psold | 0) : (G.lv.cashier > 0 ? 10 : 0);
+    /* floresta: save novo traz o slot dela (d.f). Save antigo (um progresso so): a floresta recomeca do zero, mas
+       as armas e areas da floresta que ja estavam compradas continuam compradas; dinheiro, niveis e restaurante zeram */
+    var f = SCS[1], fl = f.lv, fd = d.f && typeof d.f === 'object' ? d.f : null, src = fd ? (fd.lv || {}) : G.lv, i;
+    if (fd) {
+      for (k in fl) if (typeof src[k] === 'number') fl[k] = src[k];
+      f.money = Math.max(0, +fd.money || 0); f.paid = fd.paid && typeof fd.paid === 'object' ? fd.paid : {};
+      f.cashAmt = Math.max(0, +fd.cashAmt || 0); f.psold = typeof fd.psold === 'number' ? Math.max(0, fd.psold | 0) : 0;
+    } else {
+      for (i = 0; i < FKEYS.length; i++) if (FKEYS[i] !== 'mun' && typeof src[FKEYS[i]] === 'number') fl[FKEYS[i]] = src[FKEYS[i]];
+    }
+    fl.w0 = 1; fl.w6 = 1;
+    f.eqF = typeof (fd ? fd.eqF : d.eqF) === 'number' ? Math.max(NW, Math.min(2 * NW - 1, (fd ? fd.eqF : d.eqF) | 0)) : NW;
+    if (!(fl['w' + f.eqF] > 0)) f.eqF = NW;
+    /* a tundra nao guarda mais nada da floresta */
+    for (i = 0; i < FKEYS.length; i++) G.lv[FKEYS[i]] = 0;
+    G.lv.w6 = 1; G.eqF = NW;
+    stashFields();
     if (G.money > 0 || G.lv.cap + G.lv.dmg + G.lv.spd + G.lv.hunter + G.lv.cashier + G.lv.z2 + G.lv.z3 + G.lv.hp + G.eq > 0) tut = 6;
+    if (G.lv.forest > 0 && d.ph === 1) { P.x = FSPAWN.x; P.y = FSPAWN.y; P.lx = P.x; P.ly = P.y; switchTo(1); }
   } catch (e) {}
 }
 function save() {
   if (resetting) return;
-  try { localStorage.setItem(KEY, JSON.stringify({ v: 3, money: G.money, lv: G.lv, eq: G.eq, eqF: G.eqF, psold: G.psold, paid: G.paid, cashAmt: G.cashAmt, ph: inForest() ? 1 : 0 })); } catch (e) {}
+  try {
+    stashFields();
+    var t = SCS[0], f = SCS[1];
+    localStorage.setItem(KEY, JSON.stringify({ v: 3, money: t.money, lv: t.lv, eq: t.eq, eqF: t.eqF, psold: t.psold, paid: t.paid, cashAmt: t.cashAmt, ph: curSc,
+      f: { money: f.money, lv: f.lv, eqF: f.eqF, psold: f.psold, paid: f.paid, cashAmt: f.cashAmt } }));
+  } catch (e) {}
 }
 
 /* ---------- combate ---------- */
-function pHpMax() { return 100 + 30 * G.lv.hp; }
-function hHpMax() { return 90 + 12 * G.lv.train; }
+function pHpMax() { return (100 + 30 * G.lv.hp) * SC.pMul; }
+function hHpMax() { return (90 + 12 * G.lv.train) * SC.hHp; }
 function zoneHas(z, o) { var Zn = ZONES[z]; return o.x > Zn.x && o.x < Zn.x + Zn.w && o.y > Zn.y && o.y < Zn.y + Zn.h; }
 function validTarget(b, o) { return o.down <= 0 && !inCamp(o.x, o.y, 0) && zoneHas(b.z, o); }
 function killBear(b) {
@@ -725,6 +827,7 @@ function updBears(dt) {
   for (i = 0; i < bears.length; i++) if (!bears[i].dead) aliveZ[bears[i].z]++;
   for (i = 0; i < bears.length; i++) {
     var b = bears[i], d = BT[b.type];
+    if (zoneSc(b.z) !== curSc) continue;      /* so o mapa do cenario ativo e simulado */
     if (b.dead) {
       if (!zoneOpen(b.z) || b.resp > 1e8) continue;
       b.resp -= dt;
@@ -848,7 +951,7 @@ function depositRaw(o, arr, dt) {
   G.rawFly++; o.dep = 0.11;
 }
 /* tipos de carne que ja podem aparecer nos pedidos */
-function unlockedTypes() { return 1 + (G.lv.z2 > 0 ? 1 : 0) + (G.lv.z3 > 0 ? 1 : 0) + (G.lv.forest > 0 ? 1 : 0); }
+function unlockedTypes() { return 1 + (G.lv[SC.a2] > 0 ? 1 : 0) + (G.lv[SC.a3] > 0 ? 1 : 0) + (curSc === 1 && G.lv.z6 > 0 ? 1 : 0); }
 /* limite de cada tipo no balcao: 24, 20, 16 ou 12 conforme os tipos liberados (o total segue 24) */
 function typeLimit() { return STOCK_MAX - 4 * (Math.max(1, unlockedTypes()) - 1); }
 /* quantas carnes de cada tipo ja existem: balcao + em voo + cozinhando */
@@ -909,16 +1012,16 @@ function slotPos(i) { return { x: SLOT0.x, y: SLOT0.y + i * SLOT_STEP }; }
 function hasCash2() { return G.lv.cashier > 0 && G.lv.cash2 >= 2; }
 function cashT() { return 0.9 - 0.17 * G.lv.cash2; }
 function qMax() { return QMAX_BASE + G.lv.grill; }
-function flowMul() { return 1 + 0.15 * G.lv.grill + 0.1 * (G.lv.z2 > 0 ? 1 : 0) + 0.1 * (G.lv.z3 > 0 ? 1 : 0) + 0.1 * (G.lv.cashier > 0 ? 1 : 0); }
+function flowMul() { return 1 + 0.15 * G.lv.grill + 0.1 * (G.lv[SC.a2] > 0 ? 1 : 0) + 0.1 * (G.lv[SC.a3] > 0 ? 1 : 0) + 0.1 * (G.lv.cashier > 0 ? 1 : 0); }
 function pickWant() {
-  var w = [1, G.lv.z2 > 0 ? 0.6 : 0, G.lv.z3 > 0 ? 0.35 : 0, G.lv.forest > 0 ? 0.15 : 0], s = w[0] + w[1] + w[2] + w[3], r = Math.random() * s;
+  var w = [1, G.lv[SC.a2] > 0 ? 0.6 : 0, G.lv[SC.a3] > 0 ? 0.35 : 0, curSc === 1 && G.lv.z6 > 0 ? 0.15 : 0], s = w[0] + w[1] + w[2] + w[3], r = Math.random() * s;
   if (r < w[0]) return 0;
   if (r < w[0] + w[1]) return 1;
   return r < w[0] + w[1] + w[2] ? 2 : 3;
 }
 function spawnCustomer() {
-  var c = { x: 1370, y: 640 + rnd(-10, 10), fx: -1, fy: 0, ph: 0, mv: 0, want: 1, wt: pickWant(), st: 'q', inn: false, wi: 0, t: 0, wait: 0, rad: 11, lx: 1370, ly: 640,
-    sty: CUST[Math.floor(Math.random() * CUST.length)] };
+  var c = { x: SPAWN.x, y: SPAWN.y + rnd(-10, 10), fx: -1, fy: 0, ph: 0, mv: 0, want: 1, wt: pickWant(), st: 'q', inn: false, wi: 0, t: 0, wait: 0, rad: 11, lx: SPAWN.x, ly: SPAWN.y,
+    sty: (SC.f ? CUSTF : CUST)[Math.floor(Math.random() * CUST.length)] };
   /* tipos mais caros pedem menos bifes: ate 3, 2, 2 e 1 */
   c.want = 1 + Math.floor(Math.random() * WANT_MAX[c.wt]);
   customers.push(c); queue.push(c);
@@ -1015,16 +1118,15 @@ function updCash(dt) {
 }
 
 /* ---------- cacador NPC ---------- */
-var UNLOAD = { x: GR.x + 32, y: GR.y + 42 }, HOME = [{ x: GR.x + 92, y: GR.y + 108 }, { x: GR.x + 130, y: GR.y + 108 }, { x: GR.x + 92, y: GR.y + 150 }];
 function hunterZone(h) {
-  var open = [], z;
-  for (z = 2; z >= 0; z--) if (zoneOpen(z) && (z === 0 || (z === 1 && G.lv.train >= 1) || (z === 2 && G.lv.train >= 3))) open.push(z);
+  var open = [], z, z0 = SC.f ? 3 : 0, mt = SC.f ? [0, 1, 3, 4] : [0, 1, 3];   /* nivel de treino exigido por area */
+  for (z = z0 + (SC.f ? 3 : 2); z >= z0; z--) if (zoneOpen(z) && G.lv.train >= mt[z - z0]) open.push(z);
   return open[h.idx % open.length];
 }
 function pickBear(h, zone) {
   var best = null, bd = 1e12, i, b, d2;
   for (i = 0; i < bears.length; i++) {
-    b = bears[i]; if (b.dead || b.z > 2 || !zoneOpen(b.z)) continue;
+    b = bears[i]; if (b.dead || zoneSc(b.z) !== curSc || !zoneOpen(b.z)) continue;
     d2 = dist2(b.x, b.y, h.x, h.y) + (b.z === zone ? 0 : 400000);
     for (var oi2 = 0; oi2 < HUNTERS.length; oi2++) {
       var oh = HUNTERS[oi2];
@@ -1269,8 +1371,9 @@ function rg(x0, y0, r0, x1, y1, r1, stops) {
   return g;
 }
 function softShadow(x, y, rx, ry, a) {
+  var sc = SC.f ? '8,28,10' : '35,55,95';
   ctx.save(); ctx.translate(x, y); ctx.scale(1, ry / rx);
-  ctx.fillStyle = rg(0, 0, rx * 0.12, 0, 0, rx, [[0, 'rgba(35,55,95,' + a + ')'], [0.55, 'rgba(35,55,95,' + (a * 0.45) + ')'], [1, 'rgba(35,55,95,0)']]);
+  ctx.fillStyle = rg(0, 0, rx * 0.12, 0, 0, rx, [[0, 'rgba(' + sc + ',' + a + ')'], [0.55, 'rgba(' + sc + ',' + (a * 0.45) + ')'], [1, 'rgba(' + sc + ',0)']]);
   ctx.beginPath(); ctx.arc(0, 0, rx, 0, TAU); ctx.fill(); ctx.restore();
 }
 function makeSprite(x0, y0, w, h, fn, sp) {
@@ -1294,8 +1397,8 @@ function getSp(key, x0, y0, w, h, fn, sp) {
 }
 function blit(s, X, Y) { if (s) ctx.drawImage(s.c, X + s.x0, Y + s.y0, s.w, s.h); }
 function shade(x, y, rx, a) {
-  var s = getSp('shadow', -34, -18, 68, 36, function () { softShadow(0, 0, 32, 16, 0.5); }, SP);
-  if (!s) { ell(x, y, rx, rx * 0.5, 0, 'rgba(60,80,110,' + a + ')'); return; }
+  var s = getSp('shadow' + SC.id, -34, -18, 68, 36, function () { softShadow(0, 0, 32, 16, 0.5); }, SP);
+  if (!s) { ell(x, y, rx, rx * 0.5, 0, SC.f ? 'rgba(10,35,15,' + a + ')' : 'rgba(60,80,110,' + a + ')'); return; }
   ctx.globalAlpha = Math.min(1, a / 0.3); ctx.drawImage(s.c, x - rx * 1.06, y - rx * 0.53, rx * 2.12, rx * 1.06); ctx.globalAlpha = 1;
 }
 function starPath(x, y, r1, r2, n) {
@@ -1313,10 +1416,23 @@ var STEAKP = [
   [['#f6e3d8', '#d9625a', '#a83a36', '#8f2f2c', '#5a1a18'], ['#d9b27c', '#b5532f', '#7d2f1c', '#5e2c10', '#3a1a08']],
   [['#fff4f7', '#ffc7d4', '#ee8fa8', '#c46a86', '#7a3550'], ['#f3dede', '#ecb0a8', '#c98a84', '#8f5a58', '#5a3034']],
   [['#fff0c8', '#ffd983', '#f0a63a', '#b8761a', '#6b4210'], ['#ffe9a8', '#f6c050', '#c47a14', '#8a520c', '#4a2a06']],
-  [['#f6e8fb', '#d79be6', '#a73fc2', '#6e1f8c', '#3a0b52'], ['#e6c9a4', '#b86a3c', '#80391d', '#55270f', '#2e1405']]
+  [['#f6e8fb', '#d79be6', '#a73fc2', '#6e1f8c', '#3a0b52'], ['#e6c9a4', '#b86a3c', '#80391d', '#55270f', '#2e1405']],
+  /* floresta: onca, pantera, jacare, aranha */
+  [['#fbe6c4', '#e6a85a', '#b87a30', '#8f5a20', '#5a3410'], ['#dcae6c', '#b8722e', '#7d4a1c', '#5e3510', '#3a2008']],
+  [['#e4dcee', '#8a78ad', '#4a3d6a', '#2f2548', '#140e22'], ['#a898b8', '#6a5a82', '#3e3252', '#2a2238', '#120d1c']],
+  [['#e6f7d6', '#a6d98f', '#5f9f4a', '#3f7a30', '#1d3d16'], ['#d2d98c', '#a3ac4c', '#6a7a2a', '#4a5a1c', '#262f0c']],
+  [['#ffe3e3', '#ef7a7a', '#b71c1c', '#7f1010', '#3d0808'], ['#e0a894', '#bc5238', '#7c2418', '#561308', '#2e0a04']]
 ];
 function steakExtra(kind, type) {
   var i, c;
+  if (type >= 4) {
+    ctx.lineCap = 'round';
+    if (type === 4) { c = [[-4.6, -1.2], [0.6, 1.4], [4.8, -1], [-0.6, -2.6]]; for (i = 0; i < 4; i++) { ell(c[i][0], c[i][1], 1.9, 1.3, i, 'rgba(50,28,8,.8)', null); ell(c[i][0], c[i][1], 0.7, 0.5, i, kind ? '#a56a28' : '#e6a85a'); } }
+    else if (type === 5) { c = [[-5.6, -2.4], [5.6, 2.2], [-1.4, 2.8], [2.8, -2.8]]; for (i = 0; i < 4; i++) { starPath(c[i][0], c[i][1], 1.9, 0.5, 4); ctx.fillStyle = kind ? '#d8c8f0' : '#efe4ff'; ctx.fill(); } }
+    else if (type === 6) { ctx.strokeStyle = kind ? 'rgba(40,50,10,.7)' : 'rgba(30,70,20,.75)'; ctx.lineWidth = 0.9; for (i = -2; i <= 2; i++) { ctx.beginPath(); ctx.arc(i * 2.8, -1.4, 2, 0.2, Math.PI - 0.2); ctx.stroke(); ctx.beginPath(); ctx.arc(i * 2.8 + 1.4, 1.6, 2, 0.2, Math.PI - 0.2); ctx.stroke(); } }
+    else { ctx.strokeStyle = kind ? 'rgba(255,230,200,.6)' : 'rgba(255,255,255,.85)'; ctx.lineWidth = 0.7; for (i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(i * 0.8 + 0.2) * 7, Math.sin(i * 0.8 + 0.2) * 3.4); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-Math.cos(i * 0.8 + 0.2) * 7, -Math.sin(i * 0.8 + 0.2) * 3.4); ctx.stroke(); } ctx.beginPath(); ctx.ellipse(0, 0, 3.6, 1.8, 0, 0, TAU); ctx.stroke(); }
+    return;
+  }
   if (type === 1) {
     ctx.strokeStyle = 'rgba(160,215,255,.9)'; ctx.lineWidth = 1.1; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(-5.5, 0.8); ctx.quadraticCurveTo(-2, -2.2, 1.5, 0.4); ctx.quadraticCurveTo(3.5, 1.6, 6, -0.6); ctx.stroke();
@@ -1356,9 +1472,9 @@ function steakCore(kind, type) {
   }
   steakExtra(kind, type || 0);
 }
-var STEAK_TF = [1, 1.1, 1.34, 1.5];
+var STEAK_TF = [1, 1.1, 1.34, 1.5, 1, 1.1, 1.34, 1.5];
 function steakDraw(cx, cy, kind, s, type) {
-  type = type || 0; s = (s || 1) * STEAK_TF[type];
+  type = (type || 0) + SC.st; s = (s || 1) * STEAK_TF[type];
   var sp = getSp('st' + kind + '_' + type + '_' + Math.round(s * 20), -13.5 * s, -9 * s, 27 * s, 19 * s, function () { ctx.scale(s, s); steakCore(kind, type); }, SP);
   if (sp) ctx.drawImage(sp.c, cx + sp.x0, cy + sp.y0, sp.w, sp.h);
   else { ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s); steakCore(kind, type); ctx.restore(); }
@@ -1412,27 +1528,57 @@ function stakeSp(h, r, tip, big) {
   var w = r * 1.2247, hw = w * 4.4 + 4;
   return getSp('sk' + h.toFixed(1) + '_' + r + '_' + Math.round(tip) + '_' + (big ? 1 : 0), -hw, -(h + tip + 12), hw * 2, h + tip + 12 + w * 0.5 + 14, function () { drawStake(0, 0, h, r, tip, big); }, SP);
 }
+/* cerca da floresta: bambus com nos, topo oco e folhas; o pilar e um feixe preso com cordas */
+function drawBamboo(X, Y, h, r, tip, big) {
+  var w = r * 1.2247, i, n = big ? 3 : 2, ny;
+  softShadow(X + w * 1.5, Y + w * 0.3, w * 2.8, w * 1.2, 0.36);
+  softShadow(X, Y + 1, w * 1.7, w * 0.85, 0.5);
+  function body() { ctx.beginPath(); ctx.moveTo(X - w, Y - h); ctx.lineTo(X - w, Y); ctx.ellipse(X, Y, w, w * 0.5, 0, Math.PI, 0, true); ctx.lineTo(X + w, Y - h); ctx.closePath(); }
+  body(); ctx.fillStyle = lg(X - w, 0, X + w, 0, [[0, '#dbe891'], [0.35, '#a9c553'], [1, '#4c7a22']]); ctx.fill();
+  body(); ctx.fillStyle = lg(0, Y - h * 0.5, 0, Y + w * 0.4, [[0, 'rgba(20,50,10,0)'], [1, 'rgba(20,50,10,.42)']]); ctx.fill();
+  ctx.lineCap = 'round';
+  for (i = 1; i <= n; i++) {
+    ny = Y - h * i / (n + 1);
+    ctx.beginPath(); ctx.ellipse(X, ny, w, w * 0.42, 0, 0.05, Math.PI - 0.05); ctx.strokeStyle = 'rgba(38,66,14,.8)'; ctx.lineWidth = 1.7; ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(X, ny - 1.6, w, w * 0.42, 0, 0.25, Math.PI - 0.25); ctx.strokeStyle = 'rgba(235,245,170,.55)'; ctx.lineWidth = 0.9; ctx.stroke();
+  }
+  seg(X - w * 0.4, Y - h + 3, X - w * 0.4, Y - 3, 'rgba(235,245,170,.4)', 1);
+  body(); ctx.strokeStyle = 'rgba(28,52,10,.85)'; ctx.lineWidth = 1; ctx.stroke();
+  ell(X, Y - h, w, w * 0.5, 0, '#cfdc7e', 'rgba(28,52,10,.85)', 1); ell(X, Y - h, w * 0.56, w * 0.28, 0, '#35521a');
+  if (big) {
+    seg(X - w, Y - h * 0.62, X + w, Y - h * 0.62, '#7a5a2a', 2.6); seg(X - w, Y - h * 0.3, X + w, Y - h * 0.3, '#7a5a2a', 2.4);
+    ell(X - w - 4, Y - h - 2, 8, 2.8, -0.6, '#4f9a3a', '#245a1c', 0.8); ell(X + w + 4, Y - h - 4, 8, 2.8, 0.6, '#5fb04a', '#245a1c', 0.8); ell(X, Y - h - 7, 7, 2.6, -1.4, '#6cc055', '#245a1c', 0.8);
+  } else if (tip > 13.4) {
+    ell(X + w + 4, Y - h * 0.7, 6.5, 2.3, -0.5, '#58a83a', '#2a5a1a', 0.7); ell(X - w - 4, Y - h * 0.5, 5.5, 2, 0.5, '#6cbf4c', '#2a5a1a', 0.7);
+  } else if (tip < 12.8) ell(X - w - 3, Y - h * 0.82, 5.5, 2, 0.6, '#4f9a3a', '#2a5a1a', 0.7);
+}
+function bambooSp(h, r, tip, big) {
+  var w = r * 1.2247, hw = w * 4.4 + 8;
+  return getSp('bb' + h.toFixed(1) + '_' + r + '_' + Math.round(tip) + '_' + (big ? 1 : 0), -hw, -(h + tip + 20), hw * 2, h + tip + 20 + w * 0.5 + 14, function () { drawBamboo(0, 0, h, r, tip, big); }, SP);
+}
 function drawLeaf(l, hx, hy) {
+  var F = SC.f;
   var L = 38, n = 5, i, t0, t1, a, b, c, d, k, zs = [[9, 13], [27, 31]];
   softShadow(px(hx + l.dx * L * 0.5, hy + l.dy * L * 0.5) + 6, py(hx + l.dx * L * 0.5, hy + l.dy * L * 0.5) + 3, 34, 9, 0.3);
   for (i = 0; i < n; i++) {
     t0 = i / n; t1 = (i + 1) / n;
     a = p3(hx + l.dx * L * t0, hy + l.dy * L * t0, 3); b = p3(hx + l.dx * L * t1, hy + l.dy * L * t1, 3);
     c = p3(hx + l.dx * L * t1, hy + l.dy * L * t1, 37); d = p3(hx + l.dx * L * t0, hy + l.dy * L * t0, 37);
-    quad3(a, b, c, d, lg(a[0], d[1], a[0], a[1], [[0, i % 2 ? '#d9a566' : '#e6b577'], [1, i % 2 ? '#a9722f' : '#b98040']]), 'rgba(50,26,8,.75)');
+    quad3(a, b, c, d, lg(a[0], d[1], a[0], a[1], F ? [[0, i % 2 ? '#b4cf62' : '#c6dc78'], [1, i % 2 ? '#668f2a' : '#759c34']] : [[0, i % 2 ? '#d9a566' : '#e6b577'], [1, i % 2 ? '#a9722f' : '#b98040']]), F ? 'rgba(24,46,10,.8)' : 'rgba(50,26,8,.75)');
   }
   for (k = 0; k < 2; k++) {
     a = p3(hx, hy, zs[k][0]); b = p3(hx + l.dx * L, hy + l.dy * L, zs[k][0]);
     c = p3(hx + l.dx * L, hy + l.dy * L, zs[k][1]); d = p3(hx, hy, zs[k][1]);
-    quad3(a, b, c, d, '#8a5a2b', 'rgba(40,20,5,.75)');
+    quad3(a, b, c, d, F ? '#6b4a22' : '#8a5a2b', 'rgba(40,20,5,.75)');
   }
   a = p3(hx, hy, 10); b = p3(hx + l.dx * L, hy + l.dy * L, 30);
-  seg(a[0], a[1], b[0], b[1], '#6b421d', 2.8);
+  seg(a[0], a[1], b[0], b[1], F ? '#4a3414' : '#6b421d', 2.8);
   a = p3(hx, hy, 38.5); b = p3(hx + l.dx * L, hy + l.dy * L, 38.5);
-  seg(a[0], a[1], b[0], b[1], '#ffffff', 3.4);
+  seg(a[0], a[1], b[0], b[1], F ? '#5fae48' : '#ffffff', 3.4);
+  if (F) for (i = 0; i < 4; i++) { a = p3(hx + l.dx * L * (i + 0.5) / 4, hy + l.dy * L * (i + 0.5) / 4, 36 - (i % 2) * 5); ell(a[0], a[1], 5, 2.2, i - 1, '#4f9a3a', '#245a1c', 0.7); }
 }
 function leafSp(l) {
-  return getSp('lf' + l.dx + '_' + l.dy, -44, -60, 140, 106, function () { drawLeaf(l, 0, 0); }, SP);
+  return getSp('lf' + SC.id + '_' + l.dx + '_' + l.dy, -44, -60, 140, 106, function () { drawLeaf(l, 0, 0); }, SP);
 }
 function drawTree(t, X, Y) {
   var i, s;
@@ -1449,8 +1595,10 @@ function drawTree(t, X, Y) {
   for (i = 0; i < t.tips.length; i++) ell(X + t.tips[i][0], Y + t.tips[i][1] - 1.5, 3.5, 2.2, 0, '#ffffff', 'rgba(140,162,192,.6)', 0.7);
 }
 function blitStake(it) {
-  var sp = it.big ? stakeSp(56, 8.5, 9, true) : stakeSp(it.h, 5.2, it.tip, false);
-  if (sp) ctx.drawImage(sp.c, it.ix + sp.x0, it.iy + sp.y0, sp.w, sp.h); else drawStake(it.x, it.y, it.big ? 56 : it.h, it.big ? 8.5 : 5.2, it.big ? 9 : it.tip, !!it.big);
+  var sp = it.f ? (it.big ? bambooSp(56, 8.5, 9, true) : bambooSp(it.h, 5.2, it.tip, false)) : (it.big ? stakeSp(56, 8.5, 9, true) : stakeSp(it.h, 5.2, it.tip, false));
+  if (sp) ctx.drawImage(sp.c, it.ix + sp.x0, it.iy + sp.y0, sp.w, sp.h);
+  else if (it.f) drawBamboo(it.ix, it.iy, it.big ? 56 : it.h, it.big ? 8.5 : 5.2, it.big ? 9 : it.tip, !!it.big);
+  else drawStake(it.x, it.y, it.big ? 56 : it.h, it.big ? 8.5 : 5.2, it.big ? 9 : it.tip, !!it.big);
 }
 function blitTree(t) {
   if (t.sp === undefined) {
@@ -1467,41 +1615,55 @@ function structSp(key, ax, ay, x0, y0, w, h, fn) {
   blit(s, ax, ay);
   return s;
 }
+/* folhagem da floresta: tufos de folhas num ponto do mundo (x, y, altura z) */
+function foliage(x, y, z, n, sd) {
+  var q = p3(x, y, z), i, a, cs = ['#3f8f35', '#5fb04a', '#2a6a2a', '#7acb5a'];
+  for (i = 0; i < n; i++) { a = sd + i * 2.4; ell(q[0] + Math.cos(a) * 7, q[1] + Math.sin(a) * 3.4 - 3, 7, 2.6, a * 0.6, cs[(i + sd) % 4], '#1f4d1a', 0.7); }
+}
 function grillBase() {
   var x = GR.x, y = GR.y, i;
-  var Lv = arguments.length ? arguments[0] : 0, W = 52 + 5 * Lv, D = 34 + 0.8 * Lv, cu = Lv >= 3, nr, r, yy, xc;
+  var Lv = arguments.length ? arguments[0] : 0, W = 52 + 5 * Lv, D = 34 + 0.8 * Lv, cu = Lv >= 3, nr, r, yy, xc, F = SC.f, q;
   softShadow(px(x, y) + 7 + 2 * Lv, py(x, y) + 10, 54 + 4 * Lv, 18, 0.4);
   softShadow(px(TRAY.x, TRAY.y) + 3, py(TRAY.x, TRAY.y) + 6, 26, 9, 0.36);
-  box(x - 26, y - 17, W, D, 20, 0, cu ? '#5f5249' : '#4b4f57', cu ? '#85695a' : '#6e7580', cu ? '#654d41' : '#4f555e', 'rgba(10,15,25,.8)', true);
+  if (F) {
+    /* fogao de pedra e barro: pedras no entorno, lenha ao lado e grelha de bambu */
+    for (i = 0; i < 6; i++) { q = p3(x - 26 + W * (i + 0.5) / 6, y - 17 + D + 5, 3); ell(q[0], q[1], 5.6, 3.3, 0, i % 2 ? '#a9a392' : '#948e7e', '#3f3c33', 1); ell(q[0] - 1, q[1] - 1, 2.4, 1.2, 0, 'rgba(255,255,255,.28)'); }
+    for (i = 0; i < 3; i++) { q = p3(x - 31, y - 12 + i * 12, 3); ell(q[0], q[1], 5.4, 3.2, 0, i % 2 ? '#948e7e' : '#a9a392', '#3f3c33', 1); }
+    for (i = 0; i < 2; i++) { var l0 = p3(x - 26 + W + 4, y - 14 + i * 9, 4 + i * 5), l1 = p3(x - 26 + W + 4, y - 6 + i * 9, 4 + i * 5); seg(l0[0], l0[1], l1[0] + 4, l1[1] + 2, '#4a2f14', 7); seg(l0[0], l0[1], l1[0] + 4, l1[1] + 2, '#7b5430', 4.6); circ(l1[0] + 4, l1[1] + 2, 2.3, '#c9a066', '#4a2f14', 0.8); }
+  }
+  box(x - 26, y - 17, W, D, 20, 0, F ? (cu ? '#a8613a' : '#8f897c') : (cu ? '#5f5249' : '#4b4f57'), F ? (cu ? '#c98050' : '#a8a294') : (cu ? '#85695a' : '#6e7580'), F ? (cu ? '#8f4f2b' : '#6f6a5e') : (cu ? '#654d41' : '#4f555e'), F ? 'rgba(25,22,12,.85)' : 'rgba(10,15,25,.8)', true);
   gtr(x, y, 20);
-  ctx.fillStyle = '#25282d'; ctx.fillRect(-22, -13, W - 8, D - 8);
-  ctx.strokeStyle = '#b5bec8'; ctx.lineWidth = 1.3; ctx.lineCap = 'butt';
+  ctx.fillStyle = F ? '#1f1a12' : '#25282d'; ctx.fillRect(-22, -13, W - 8, D - 8);
+  ctx.strokeStyle = F ? '#9a8658' : '#b5bec8'; ctx.lineWidth = 1.3; ctx.lineCap = 'butt';
   for (i = -18; i <= W - 34; i += 5) { ctx.beginPath(); ctx.moveTo(i, -12); ctx.lineTo(i, D - 22); ctx.stroke(); }
-  ctx.strokeStyle = '#7e8791'; ctx.beginPath(); ctx.moveTo(-21, 0); ctx.lineTo(W - 30, 0); ctx.stroke();
+  ctx.strokeStyle = F ? '#6a5a3a' : '#7e8791'; ctx.beginPath(); ctx.moveTo(-21, 0); ctx.lineTo(W - 30, 0); ctx.stroke();
   /* espetos: mais hastes com pedacos de carne a cada nivel */
   nr = Lv + 1;
   for (r = 0; r < nr; r++) {
     yy = -13 + (r + 1) * (D - 8) / (nr + 1);
-    ctx.strokeStyle = '#e3e8ed'; ctx.lineWidth = 1.7; ctx.beginPath(); ctx.moveTo(-23, yy); ctx.lineTo(W - 29, yy); ctx.stroke();
-    ctx.strokeStyle = '#6a7580'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(-23, yy + 0.9); ctx.lineTo(W - 29, yy + 0.9); ctx.stroke();
+    ctx.strokeStyle = F ? '#d9c389' : '#e3e8ed'; ctx.lineWidth = 1.7; ctx.beginPath(); ctx.moveTo(-23, yy); ctx.lineTo(W - 29, yy); ctx.stroke();
+    ctx.strokeStyle = F ? '#8a7440' : '#6a7580'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(-23, yy + 0.9); ctx.lineTo(W - 29, yy + 0.9); ctx.stroke();
     if (Lv > 0) for (xc = -17 + (r % 2) * 7; xc < W - 32; xc += 13) { ctx.fillStyle = (xc + r) % 2 ? '#b5483f' : '#8c3a2a'; ctx.fillRect(xc, yy - 2.2, 4.6, 4.4); ctx.strokeStyle = 'rgba(30,10,5,.7)'; ctx.lineWidth = 0.6; ctx.strokeRect(xc, yy - 2.2, 4.6, 4.4); }
   }
   ctx.restore();
-  box(x - 25, y - 16, 7, 7, 46, 0, '#626a76', '#7d8591', '#575e69', 'rgba(10,15,25,.8)', true);
-  if (Lv >= 2) box(x - 26 + W - 13, y - 16, 6, 6, 38, 0, '#626a76', '#7d8591', '#575e69', 'rgba(10,15,25,.8)', true);
-  if (Lv >= 4) box(x - 26 + W / 2 - 3, y - 16, 6, 6, 32, 0, '#626a76', '#7d8591', '#575e69', 'rgba(10,15,25,.8)', true);
+  var pc = F ? ['#7b5a34', '#94703f', '#5f4325', 'rgba(30,18,6,.85)'] : ['#626a76', '#7d8591', '#575e69', 'rgba(10,15,25,.8)'];
+  box(x - 25, y - 16, 7, 7, 46, 0, pc[0], pc[1], pc[2], pc[3], true);
+  if (Lv >= 2) box(x - 26 + W - 13, y - 16, 6, 6, 38, 0, pc[0], pc[1], pc[2], pc[3], true);
+  if (Lv >= 4) box(x - 26 + W / 2 - 3, y - 16, 6, 6, 32, 0, pc[0], pc[1], pc[2], pc[3], true);
+  if (F) foliage(x - 22, y - 13, 48, 4, 2);
   for (r = 0; r < Lv; r++) { var pq = p3(x - 26 + 9 + r * 8, y - 17 + D, 9); circ(pq[0], pq[1], 2.4, '#ffd54f', '#7a5a00', 0.8); }
-  box(TRAY.x - 14, TRAY.y - 12, 28, 24, 10, 0, '#c18d52', '#9a6a36', '#7e5428', 'rgba(40,20,5,.75)', true);
+  if (F) { box(TRAY.x - 14, TRAY.y - 12, 28, 24, 10, 0, '#8d7442', '#6d5a30', '#54441f', 'rgba(25,18,5,.8)', true); foliage(TRAY.x - 10, TRAY.y + 12, 6, 3, 1); }
+  else box(TRAY.x - 14, TRAY.y - 12, 28, 24, 10, 0, '#c18d52', '#9a6a36', '#7e5428', 'rgba(40,20,5,.75)', true);
 }
 function drawGrill() {
   var x = GR.x, y = GR.y, i;
   var Lv = G.lv.grill, W = 52 + 5 * Lv, D = 34 + 0.8 * Lv, ci, cc, cx0, cy0, gt, pr;
-  structSp('grill' + Lv, px(x, y), py(x, y), -110, -100, 205, 170, function () { grillBase(Lv); });
+  structSp('grill' + SC.id + '_' + Lv, px(x, y), py(x, y), -118, -108, 230, 180, function () { grillBase(Lv); });
   gtr(x, y, 20);
   var glow = 0.3 + 0.16 * Math.sin(time * 6) + 0.03 * Lv;
   ctx.fillStyle = 'rgba(255,110,40,' + glow + ')'; ctx.fillRect(-21, -12, W - 10, D - 10);
   for (ci = 0; ci < G.cooking.length; ci++) {
-    cc = G.cooking[ci]; gt = mtype(cc.v); pr = Math.min(1, cc.t / cookT());
+    cc = G.cooking[ci]; gt = mtype(cc.v) + SC.st; pr = Math.min(1, cc.t / cookT());
     cx0 = -8 + Math.floor(cc.s / 2) * 21; cy0 = -6 + (cc.s % 2) * (D - 22) * 0.9 + 3;
     ctx.fillStyle = pr > 0.55 ? STEAKP[gt][1][1] : STEAKP[gt][0][1]; ctx.beginPath(); ctx.ellipse(cx0, cy0, 7.5 * STEAK_TF[gt] * 0.85, 5 * STEAK_TF[gt] * 0.85, 0.2, 0, TAU); ctx.fill();
     ctx.strokeStyle = pr > 0.55 ? STEAKP[gt][1][2] : STEAKP[gt][0][2]; ctx.lineWidth = 1; ctx.stroke();
@@ -1512,49 +1674,59 @@ function drawGrill() {
   for (i = 0; i < nr; i++) steakBlitW(TRAY.x, TRAY.y, 10 + 3 + i * 3.4, 0, 0.95, mtype(G.raw[i]));
 }
 function counterBase() {
-  var x = CT.x, y = CT.y, w = CT.w, d = CT.d, i, a, b;
+  var x = CT.x, y = CT.y, w = CT.w, d = CT.d, i, a, b, F = SC.f;
   softShadow(px(x + w / 2, y + d / 2) + 6, py(x + w / 2, y + d / 2) + 12, 96, 24, 0.36);
-  box(x, y, w, d, 26, 0, '#c4864a', '#94602f', '#6f4623', 'rgba(35,18,5,.8)', true);
+  if (F) box(x, y, w, d, 26, 0, '#9a7440', '#7a5a30', '#5b4322', 'rgba(25,15,5,.85)', true);
+  else box(x, y, w, d, 26, 0, '#c4864a', '#94602f', '#6f4623', 'rgba(35,18,5,.8)', true);
   for (i = 1; i < 6; i++) { a = p3(x + w * i / 6, y + d, 1); b = p3(x + w * i / 6, y + d, 25); seg(a[0], a[1], b[0], b[1], 'rgba(40,20,5,.38)', 1.2); }
   var zb = 48, zt = 82, a0 = p3(x + 10, y + 3, 26), a1 = p3(x + 10, y + 3, zt), b0 = p3(x + w - 10, y + 3, 26), b1 = p3(x + w - 10, y + 3, zt);
   seg(a0[0], a0[1], a1[0], a1[1], '#5d3a1a', 4); seg(b0[0], b0[1], b1[0], b1[1], '#5d3a1a', 4);
-  quad3(p3(x + 2, y + 3, zb), p3(x + w - 2, y + 3, zb), p3(x + w - 2, y + 3, zt), p3(x + 2, y + 3, zt), '#fff1d6', 'rgba(60,30,8,.85)');
-  quad3(p3(x + 5, y + 3, zb + 3), p3(x + w - 5, y + 3, zb + 3), p3(x + w - 5, y + 3, zt - 3), p3(x + 5, y + 3, zt - 3), '#e53935', 'rgba(110,15,15,.8)');
+  quad3(p3(x + 2, y + 3, zb), p3(x + w - 2, y + 3, zb), p3(x + w - 2, y + 3, zt), p3(x + 2, y + 3, zt), F ? '#d9cc96' : '#fff1d6', 'rgba(60,30,8,.85)');
+  quad3(p3(x + 5, y + 3, zb + 3), p3(x + w - 5, y + 3, zb + 3), p3(x + w - 5, y + 3, zt - 3), p3(x + 5, y + 3, zt - 3), F ? '#2f7d32' : '#e53935', F ? 'rgba(10,50,15,.85)' : 'rgba(110,15,15,.8)');
   ctx.save(); var o = p3(x + 5, y + 3, zt - 3); ctx.translate(o[0], o[1]); ctx.transform(C30, S30, 0, 1, 0, 0);
   ctx.font = '900 21px system-ui,"Segoe UI",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = 'rgba(110,15,15,.8)'; ctx.fillText('SALE', (w - 10) / 2 + 0.8, (zt - zb - 6) / 2 + 1.4);
+  ctx.fillStyle = F ? 'rgba(10,50,15,.85)' : 'rgba(110,15,15,.8)'; ctx.fillText('SALE', (w - 10) / 2 + 0.8, (zt - zb - 6) / 2 + 1.4);
   ctx.fillStyle = '#ffffff'; ctx.fillText('SALE', (w - 10) / 2, (zt - zb - 6) / 2 + 0.5);
   ctx.restore();
+  if (F) {
+    for (i = 0; i < 5; i++) { a = p3(x + 14 + i * 28, y + d, 25); ell(a[0], a[1] + 3 + (i % 2) * 2, 3.4, 1.7, 1.2, i % 2 ? '#4f9a3a' : '#6cbf4c', '#1f4d1a', 0.6); }
+    foliage(x + 6, y + d - 3, 27, 5, 0); foliage(x + w - 6, y + d - 3, 27, 5, 2); foliage(x + 8, y + 3, 84, 4, 1); foliage(x + w - 8, y + 3, 84, 4, 3);
+  }
 }
 function drawCounter() {
   var x = CT.x, y = CT.y, w = CT.w, d = CT.d, i;
-  structSp('counter', px(x + w / 2, y + d / 2), py(x + w / 2, y + d / 2), -104, -128, 208, 184, counterBase);
+  structSp('counter' + SC.id, px(x + w / 2, y + d / 2), py(x + w / 2, y + d / 2), -104, -134, 208, 190, counterBase);
   for (i = 0; i < G.stock.length; i++) steakBlitW(x + 12 + (i % 8) * 15.5, y + 9 + Math.floor(i / 8) * 11.5, 28, 1, 0.82, mtype(G.stock[i]));
 }
 function deskBase() {
   softShadow(px(CASH.x, CASH.y) + 4, py(CASH.x, CASH.y) + 10, 42, 13, 0.34);
-  box(CASH.x - 28, CASH.y - 21, 56, 42, 22, 0, '#9a7a6d', '#715044', '#52382f', 'rgba(25,12,5,.8)', true);
+  if (SC.f) { box(CASH.x - 28, CASH.y - 21, 56, 42, 22, 0, '#8a6a3a', '#6a4c28', '#523a1c', 'rgba(25,15,5,.85)', true); foliage(CASH.x - 22, CASH.y + 17, 24, 4, 2); foliage(CASH.x + 22, CASH.y - 17, 24, 3, 0); }
+  else box(CASH.x - 28, CASH.y - 21, 56, 42, 22, 0, '#9a7a6d', '#715044', '#52382f', 'rgba(25,12,5,.8)', true);
 }
 function signBase() {
-  var y = ARS_Y, x0 = ARS_D0 + 6, x1 = ARS_D1 - 6, z0 = 52, z1 = 86, a, b, i;
+  var y = ARS_Y, x0 = ARS_D0 + 6, x1 = ARS_D1 - 6, z0 = 52, z1 = 86, a, b, i, F = SC.f;
   a = p3(ARS_D0, y, 60); b = p3(x0 + 10, y, z1 - 2); seg(a[0], a[1], b[0], b[1], '#3a2410', 2.4);
   a = p3(ARS_D1, y, 60); b = p3(x1 - 10, y, z1 - 2); seg(a[0], a[1], b[0], b[1], '#3a2410', 2.4);
-  quad3(p3(x0, y, z0), p3(x1, y, z0), p3(x1, y, z1), p3(x0, y, z1), '#6b4423', 'rgba(35,18,5,.9)');
-  quad3(p3(x0 + 3, y, z0 + 3), p3(x1 - 3, y, z0 + 3), p3(x1 - 3, y, z1 - 3), p3(x0 + 3, y, z1 - 3), '#c18a4a', 'rgba(60,30,8,.8)');
+  quad3(p3(x0, y, z0), p3(x1, y, z0), p3(x1, y, z1), p3(x0, y, z1), F ? '#3f3014' : '#6b4423', 'rgba(35,18,5,.9)');
+  quad3(p3(x0 + 3, y, z0 + 3), p3(x1 - 3, y, z0 + 3), p3(x1 - 3, y, z1 - 3), p3(x0 + 3, y, z1 - 3), F ? '#8a7440' : '#c18a4a', 'rgba(60,30,8,.8)');
   for (i = 1; i < 3; i++) { a = p3(x0 + 3, y, z0 + 3 + i * 9.3); b = p3(x1 - 3, y, z0 + 3 + i * 9.3); seg(a[0], a[1], b[0], b[1], 'rgba(60,30,8,.35)', 1); }
   ctx.save(); var o = p3(x0 + 3, y, z1 - 3); ctx.translate(o[0], o[1]); ctx.transform(C30, S30, 0, 1, 0, 0);
   ctx.font = '900 21px system-ui,"Segoe UI",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = 'rgba(40,18,4,.85)'; ctx.fillText('ARSENAL', (x1 - x0 - 6) / 2 + 0.8, 14.5);
-  ctx.fillStyle = '#fff2c9'; ctx.fillText('ARSENAL', (x1 - x0 - 6) / 2, 13.5);
+  ctx.fillStyle = F ? 'rgba(10,30,8,.9)' : 'rgba(40,18,4,.85)'; ctx.fillText('ARSENAL', (x1 - x0 - 6) / 2 + 0.8, 14.5);
+  ctx.fillStyle = F ? '#eaf7b8' : '#fff2c9'; ctx.fillText('ARSENAL', (x1 - x0 - 6) / 2, 13.5);
   ctx.restore();
+  if (F) {
+    for (i = 0; i < 6; i++) { a = p3(x0 + 10 + i * ((x1 - x0 - 20) / 5), y, z1); b = p3(x0 + 10 + i * ((x1 - x0 - 20) / 5), y, z1 - 12 - (i % 3) * 7); seg(a[0], a[1], b[0], b[1], '#3f8f35', 2); ell(b[0], b[1] + 2, 3.4, 1.8, 1, '#6cbf4c', '#1f4d1a', 0.6); }
+    foliage(x0, y, z1 + 2, 5, 1); foliage(x1, y, z1 + 2, 5, 3); foliage((x0 + x1) / 2, y, z1 + 3, 4, 0);
+  }
 }
 function drawSign() {
   var cx = (ARS_D0 + ARS_D1) / 2;
-  structSp('sign', px(cx, ARS_Y), py(cx, ARS_Y), -120, -155, 240, 175, signBase);
+  structSp('sign' + SC.id, px(cx, ARS_Y), py(cx, ARS_Y), -120, -165, 240, 185, signBase);
 }
 function drawDesk() {
   var x = CASH.x - 28, y = CASH.y - 21;
-  structSp('desk', px(CASH.x, CASH.y), py(CASH.x, CASH.y), -64, -64, 128, 100, deskBase);
+  structSp('desk' + SC.id, px(CASH.x, CASH.y), py(CASH.x, CASH.y), -64, -70, 128, 106, deskBase);
   var nb = Math.min(42, Math.ceil(G.cashAmt / 5));
   var bs = getSp('billbox', -14, -12, 40, 28, function () { box(0, 0, 14, 9, 1.9, 0, '#8ff09a', '#3f9d4b', '#2f7d3a', 'rgba(20,70,28,.8)', false); }, SP);
   for (var i = 0; i < nb; i++) {
@@ -2225,17 +2397,18 @@ function pill(X, Y, w, fill, label, col) {
 }
 
 /* ---------- texturas pre-renderizadas do chao ---------- */
-var snowTex = null, campTex = null, forestTex = null, view = { x0: 0, x1: 0, y0: 0, y1: 0 };
+var snowTex = null, campTex = null, forestTex = null, fcampTex = null, view = { x0: 0, x1: 0, y0: 0, y1: 0 };
 function seen(ix, iy, m) { return ix > view.x0 - m && ix < view.x1 + m && iy > view.y0 - m - 120 && iy < view.y1 + m + 40; }
-function bakeTex(x0, y0, w, h, fn) {
+function bakeTex(x0, y0, w, h, fn, gt) {
+  gt = gt || GT;
   try {
     var c = document.createElement('canvas');
     if (!c || !c.getContext) return null;
-    c.width = Math.ceil(w * GT); c.height = Math.ceil(h * GT);
+    c.width = Math.ceil(w * gt); c.height = Math.ceil(h * gt);
     var sc = c.getContext('2d');
     if (!sc) return null;
     var old = ctx; ctx = sc;
-    try { ctx.setTransform(GT, 0, 0, GT, -x0 * GT, -y0 * GT); fn(); } finally { ctx = old; }
+    try { ctx.setTransform(gt, 0, 0, gt, -x0 * gt, -y0 * gt); fn(); } finally { ctx = old; }
     return c;
   } catch (e) { return null; }
 }
@@ -2323,15 +2496,18 @@ function bakeCamp() {
     ctx.strokeStyle = 'rgba(110,64,28,.7)'; ctx.lineWidth = 3; ctx.strokeRect(CX0, CY0, CX1 - CX0, CY1 - CY0);
   });
 }
+/* ground da floresta: 1400 x 1500 em resolucao 1.0 (~8 MB) e o chao do acampamento 700 x 1000 (~2.8 MB): juntos ficam abaixo dos ~12 MB de antes */
 function bakeForest() {
   return bakeTex(FX0, FY0, FX1 - FX0, FY1 - FY0, function () {
-    var r = mkRng(3131), i, Zn, W = FX1 - FX0, H = FY1 - FY0;
+    var r = mkRng(3131), i, Zn, W = FX1 - FX0, H = FY1 - FY0, g = GEO[1];
     ctx.fillStyle = '#3f7a3a'; ctx.fillRect(FX0, FY0, W, H);
-    for (i = 0; i < 120; i++) blotch(FX0 + r() * W, FY0 + r() * H, 40 + r() * 90, 25 + r() * 50, r() * 3.14, i % 2 ? 'rgba(88,150,70,.45)' : 'rgba(24,70,34,.38)');
-    /* trilha de terra ligando a clareira as areas */
-    ctx.fillStyle = 'rgba(150,120,72,.75)'; rrPath(FX0 + 10, 650, W - 20, 300, 60); ctx.fill();
-    ctx.fillStyle = 'rgba(176,146,92,.55)'; rrPath(FX0 + 30, 690, W - 60, 220, 50); ctx.fill();
-    ctx.fillStyle = 'rgba(176,146,92,.8)'; ctx.beginPath(); ctx.ellipse(FSPAWN.x - 20, 800, 150, 170, 0, 0, TAU); ctx.fill();
+    for (i = 0; i < 130; i++) blotch(FX0 + r() * W, FY0 + r() * H, 40 + r() * 90, 25 + r() * 50, r() * 3.14, i % 2 ? 'rgba(88,150,70,.45)' : 'rgba(24,70,34,.38)');
+    for (i = 0; i < 40; i++) blotch(FX0 + r() * W, FY0 + r() * H, 30 + r() * 60, 18 + r() * 30, r() * 3.14, 'rgba(96,74,40,.3)');
+    /* trilhas de terra umida: corredor dos clientes (leste) e saida norte do acampamento */
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(112,86,50,.8)'; ctx.lineWidth = 120; ctx.beginPath(); ctx.moveTo(g.CX1 - 10, g.SPAWN.y); ctx.lineTo(FX1 - 60, g.SPAWN.y); ctx.moveTo(g.GATES[0].c, g.CY0 - 10); ctx.lineTo(g.GATES[0].c, 330); ctx.stroke();
+    ctx.strokeStyle = 'rgba(146,116,72,.6)'; ctx.lineWidth = 78; ctx.beginPath(); ctx.moveTo(g.CX1 - 10, g.SPAWN.y); ctx.lineTo(FX1 - 60, g.SPAWN.y); ctx.moveTo(g.GATES[0].c, g.CY0 - 10); ctx.lineTo(g.GATES[0].c, 330); ctx.stroke();
+    ctx.strokeStyle = 'rgba(112,86,50,.55)'; ctx.lineWidth = 70; ctx.beginPath(); ctx.moveTo(2800, g.SPAWN.y); ctx.lineTo(2870, 1000); ctx.lineTo(2870, 1380); ctx.moveTo(g.GATES[0].c, 340); ctx.lineTo(2000, 300); ctx.moveTo(g.GATES[0].c, 340); ctx.lineTo(2520, 300); ctx.stroke();
     for (i = 0; i < ZONES.length; i++) {
       Zn = ZONES[i]; if (!Zn.f) continue;
       if (i === SWAMP_Z) {
@@ -2351,7 +2527,46 @@ function bakeForest() {
     ctx.beginPath(); for (i = 0; i < 2600; i++) ctx.rect(FX0 + r() * W, FY0 + r() * H, 1.4, 3); ctx.fillStyle = 'rgba(120,190,90,.5)'; ctx.fill();
     ctx.beginPath(); for (i = 0; i < 1400; i++) ctx.rect(FX0 + r() * W, FY0 + r() * H, 1.3, 2.4); ctx.fillStyle = 'rgba(20,60,30,.4)'; ctx.fill();
     ctx.strokeStyle = 'rgba(20,50,24,.8)'; ctx.lineWidth = 6; ctx.strokeRect(FX0, FY0, W, H);
-  });
+  }, 1);
+}
+/* chao do acampamento da floresta: terra umida com musgo e capim, trilha de lajes, tablado de madeira escura no arsenal */
+function bakeForestCamp() {
+  var g = GEO[1], W = g.CX1 - g.CX0, H = g.CY1 - g.CY0;
+  return bakeTex(g.CX0, g.CY0, W, H, function () {
+    var r = mkRng(4417), i, x, y, dx = g.dx, dy = g.dy, cols = ['rgba(92,132,58,.5)', 'rgba(40,30,16,.45)', 'rgba(138,108,66,.45)'];
+    ctx.fillStyle = '#6b5636'; ctx.fillRect(g.CX0, g.CY0, W, H);
+    for (i = 0; i < 150; i++) blotch(g.CX0 + 14 + r() * (W - 28), g.CY0 + 14 + r() * (H - 28), 14 + r() * 44, 9 + r() * 28, r() * 3.14, cols[i % 3]);
+    blotch(g.GR.x + 4, g.GR.y + 8, 70, 40, 0, 'rgba(24,18,10,.55)');
+    function stones(pts, step) {
+      var k, a, b, L, t, sx, sy;
+      for (k = 0; k < pts.length - 1; k++) {
+        a = pts[k]; b = pts[k + 1]; L = Math.sqrt(dist2(a[0], a[1], b[0], b[1]));
+        for (t = 0; t < L; t += step) { sx = a[0] + (b[0] - a[0]) * t / L + (r() - 0.5) * 10; sy = a[1] + (b[1] - a[1]) * t / L + (r() - 0.5) * 10; ell(sx, sy, 8 + r() * 4, 5.5 + r() * 2.5, r() * 3, r() < 0.5 ? '#a29b86' : '#8f8975', 'rgba(40,34,20,.6)', 1); }
+      }
+    }
+    stones([[740 + dx, 410 + dy], [740 + dx, 560 + dy], [850 + dx, 580 + dy], [1066 + dx, 640 + dy], [1100 + dx, 640 + dy]], 19);
+    stones([[850 + dx, 580 + dy], [640 + dx, 600 + dy]], 21);
+    ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(120,180,70,.7)'; ctx.lineWidth = 1.3; ctx.beginPath();
+    for (i = 0; i < 320; i++) { x = g.CX0 + 8 + r() * (W - 16); y = g.CY0 + 8 + r() * (H - 16); ctx.moveTo(x, y); ctx.lineTo(x - 2 + r() * 1.5, y - 5 - r() * 3); ctx.moveTo(x + 2, y); ctx.lineTo(x + 3 + r() * 2, y - 4 - r() * 3); }
+    ctx.stroke();
+    for (i = 0; i < 70; i++) { x = g.CX0 + 10 + r() * (W - 20); y = g.CY0 + 10 + r() * (H - 20); ell(x, y, 3.4, 1.6, r() * 3, ['#7a9a3a', '#b08a2e', '#5a7a2a', '#a8642a'][i % 4], null); }
+    /* tablado do arsenal */
+    var fx0 = g.CX0 + 3, fx1 = g.ARS_X1 - 3, fy0 = g.ARS_Y + 3, fy1 = g.CY1 - 3, row = 0, bx, py0;
+    ctx.fillStyle = '#4a3a20'; ctx.fillRect(fx0, fy0, fx1 - fx0, fy1 - fy0);
+    for (py0 = fy0; py0 < fy1; py0 += 15, row++) {
+      ctx.fillStyle = row % 2 ? '#6b5430' : '#78603a'; ctx.fillRect(fx0, py0 + 1, fx1 - fx0, 13);
+      ctx.fillStyle = 'rgba(200,230,150,.16)'; ctx.fillRect(fx0, py0 + 1, fx1 - fx0, 2);
+      ctx.fillStyle = 'rgba(25,16,6,.55)'; ctx.fillRect(fx0, py0 + 14, fx1 - fx0, 1.2);
+      for (bx = fx0 + ((row * 83) % 110); bx < fx1; bx += 110 + (row % 3) * 17) ctx.fillRect(bx, py0 + 1, 1.2, 13);
+    }
+    for (i = 0; i < 26; i++) blotch(fx0 + 10 + r() * (fx1 - fx0 - 20), fy0 + 10 + r() * (fy1 - fy0 - 20), 16 + r() * 26, 8 + r() * 12, r() * 3, 'rgba(84,130,52,.45)');
+    ctx.strokeStyle = 'rgba(30,22,8,.85)'; ctx.lineWidth = 3; ctx.strokeRect(fx0, fy0, fx1 - fx0, fy1 - fy0);
+    ctx.setLineDash([7, 6]); ctx.strokeStyle = 'rgba(235,255,190,.6)'; ctx.lineWidth = 2.4;
+    [[g.RGRILL, USE_D], [g.RDESK, USE_D], [g.RCOUNTER, USE_S]].forEach(function (a) { var rc = a[0], ud = a[1]; rrPath(rc.x0 - ud + 2, rc.y0 - ud + 2, rc.x1 - rc.x0 + 2 * ud - 4, rc.y1 - rc.y0 + 2 * ud - 4, ud - 2); ctx.stroke(); });
+    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(70,130,50,.55)'; ctx.lineWidth = 14; ctx.strokeRect(g.CX0, g.CY0, W, H);
+    ctx.strokeStyle = 'rgba(40,30,12,.75)'; ctx.lineWidth = 3; ctx.strokeRect(g.CX0, g.CY0, W, H);
+  }, 1);
 }
 function ftreeBody(v) {
   var cs = [['#2e7d32', '#43a047', '#66bb6a'], ['#276b2c', '#388e3c', '#5aa95e'], ['#35803a', '#4caf50', '#7cc57e']][v];
@@ -2366,6 +2581,9 @@ function drawForestBase() {
   gtr(0, 0, 0);
   if (!forestTex) forestTex = bakeForest();
   if (forestTex) ctx.drawImage(forestTex, FX0, FY0, FX1 - FX0, FY1 - FY0); else { ctx.fillStyle = '#3f7a3a'; ctx.fillRect(FX0, FY0, FX1 - FX0, FY1 - FY0); }
+  if (!fcampTex) fcampTex = bakeForestCamp();
+  var gf = GEO[1];
+  if (fcampTex) ctx.drawImage(fcampTex, gf.CX0, gf.CY0, gf.CX1 - gf.CX0, gf.CY1 - gf.CY0); else { ctx.fillStyle = '#6b5636'; ctx.fillRect(gf.CX0, gf.CY0, gf.CX1 - gf.CX0, gf.CY1 - gf.CY0); }
   for (i = 4; i < ZONES.length; i++) if (!zoneOpen(i)) {
     var Zl = ZONES[i];
     ctx.fillStyle = 'rgba(20,40,25,.5)'; rrPath(Zl.x, Zl.y, Zl.w, Zl.h, 40); ctx.fill();
@@ -2432,13 +2650,11 @@ function dynList() {
   var list = [], i, b;
   var inF = inForest();
   for (i = 0; i < bears.length; i++) { b = bears[i]; if (!b.dead && (b.z > 2) === inF && zoneOpen(b.z) && seen(px(b.x, b.y), py(b.x, b.y), 90)) list.push({ d: b.x + b.y, k: 'b', o: b }); }
-  if (!inF) {
-    for (i = 0; i < customers.length; i++) { var c = customers[i]; list.push({ d: c.x + c.y, k: 'c', o: c }); }
-    list.push({ d: COOK.x + COOK.y, k: 'k', o: COOK });
-    if (G.lv.cashier) list.push({ d: CASHIER.x + CASHIER.y, k: 'x', o: CASHIER });
-    if (hasCash2()) list.push({ d: CASHIER2.x + CASHIER2.y, k: 'x', o: CASHIER2 });
-    for (i = 0; i < HUNTERS.length; i++) if (hunterOn(i)) list.push({ d: HUNTERS[i].x + HUNTERS[i].y, k: 'h', o: HUNTERS[i] });
-  }
+  for (i = 0; i < customers.length; i++) { var c = customers[i]; list.push({ d: c.x + c.y, k: 'c', o: c }); }
+  list.push({ d: COOK.x + COOK.y, k: 'k', o: COOK });
+  if (G.lv.cashier) list.push({ d: CASHIER.x + CASHIER.y, k: 'x', o: CASHIER });
+  if (hasCash2()) list.push({ d: CASHIER2.x + CASHIER2.y, k: 'x', o: CASHIER2 });
+  for (i = 0; i < HUNTERS.length; i++) if (hunterOn(i)) list.push({ d: HUNTERS[i].x + HUNTERS[i].y, k: 'h', o: HUNTERS[i] });
   list.push({ d: P.x + P.y, k: 'p', o: P });
   list.sort(function (a, c2) { return a.d - c2.d; });
   return list;
@@ -2489,12 +2705,12 @@ function drawShot(s) {
 function drawOverlay() {
   var i, q, inF = inForest(), fl = inF ? 1 : 0;
   for (i = 0; i < PADS.length; i++) if (padOn(PADS[i]) && padScene(PADS[i]) === fl) drawPadTop(PADS[i]);
-  for (i = 0; i < smoke.length && !inF; i++) {
+  for (i = 0; i < smoke.length; i++) {
     var s = smoke[i]; q = p3(s.x, s.y, 26 + s.t * 38);
-    ctx.globalAlpha = Math.max(0, 0.5 - s.t * 0.45); circ(q[0] + Math.sin(s.t * 5) * 3, q[1], 4 + s.t * 7, '#d8dde3'); ctx.globalAlpha = 1;
+    ctx.globalAlpha = Math.max(0, 0.5 - s.t * 0.45); circ(q[0] + Math.sin(s.t * 5) * 3, q[1], 4 + s.t * 7, inF ? '#c4c9b8' : '#d8dde3'); ctx.globalAlpha = 1;
   }
   for (i = 0; i < bears.length; i++) { var b = bears[i]; if (!b.dead && (b.z > 2) === inF && zoneOpen(b.z) && seen(px(b.x, b.y), py(b.x, b.y), 60)) drawBearBar(b); }
-  for (i = 0; i < customers.length && !inF; i++) {
+  for (i = 0; i < customers.length; i++) {
     var c = customers[i];
     if (c.st !== 'q' || !c.inn) continue;
     var X = px(c.x, c.y), Y = py(c.x, c.y) - 66;
@@ -2503,12 +2719,11 @@ function drawOverlay() {
     steakDraw(X - 11, Y, 1, 0.72, c.wt);
     ctx.font = '800 13px system-ui,sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#23364a'; ctx.fillText('x' + c.want, X + 4, Y + 0.5);
   }
-  if (!inF) {
-    if (G.raw.length > 0) { q = p3(TRAY.x, TRAY.y, 30 + Math.min(G.raw.length, 14) * 3.4); txt(String(G.raw.length), q[0], q[1] - 6, 13, '#ffe0e0'); }
-    q = p3(GR.x, GR.y, 78); txt('CHURRASQUEIRA', q[0], q[1], 12, '#ffffff');
-    if (G.cashAmt > 0) { q = p3(CASH.x, CASH.y, 48 + Math.min(14, Math.ceil(G.cashAmt / 15)) * 2); txt('$' + G.cashAmt, q[0], q[1], 17, '#fff176'); }
-    q = p3(CT.x + CT.w / 2, CT.y + CT.d + 6, 4); txt(G.stock.length + '/' + STOCK_MAX, q[0], q[1] + 16, 13, '#ffffff');
-  } else {
+  if (G.raw.length > 0) { q = p3(TRAY.x, TRAY.y, 30 + Math.min(G.raw.length, 14) * 3.4); txt(String(G.raw.length), q[0], q[1] - 6, 13, '#ffe0e0'); }
+  q = p3(GR.x, GR.y, 78); txt(inF ? 'CHURRASCO' : 'CHURRASQUEIRA', q[0], q[1], 12, '#ffffff');
+  if (G.cashAmt > 0) { q = p3(CASH.x, CASH.y, 48 + Math.min(14, Math.ceil(G.cashAmt / 15)) * 2); txt('$' + G.cashAmt, q[0], q[1], 17, '#fff176'); }
+  q = p3(CT.x + CT.w / 2, CT.y + CT.d + 6, 4); txt(G.stock.length + '/' + STOCK_MAX, q[0], q[1] + 16, 13, '#ffffff');
+  if (inF) {
     for (i = 3; i < ZONES.length; i++) {
       var Zf = ZONES[i], fq = p3(Zf.x + Zf.w / 2, Zf.y + 28, 10);
       if (!zoneOpen(i)) { var lq = p3(Zf.x + Zf.w / 2, Zf.y + Zf.h / 2, 10); if (seen(lq[0], lq[1], 160)) { lockIcon(lq[0], lq[1] - 14, 2.2); txt(Zf.name + ' bloqueada', lq[0], lq[1] + 32, 17, '#ffffff'); } continue; }
@@ -2520,7 +2735,7 @@ function drawOverlay() {
     if (seen(zq[0], zq[1], 160)) { lockIcon(zq[0], zq[1] - 14, 2.2); txt(Zb.name + ' bloqueada', zq[0], zq[1] + 32, 17, '#ffffff'); }
   }
   var hudx = cam.x + (70 - vw / 2) / Z, hudy = cam.y + (40 - vh / 2) / Z;
-  for (i = 0; i < flies.length && !inF; i++) {
+  for (i = 0; i < flies.length; i++) {
     var f = flies[i]; if (f.t < 0) continue;
     var u = f.t, ea = u * u * (3 - 2 * u), a, b2;
     if (f.k === 'bill') { a = p3(f.sx, f.sy, f.sz); billDraw(a[0] + (hudx - a[0]) * ea, a[1] + (hudy - a[1]) * ea, 0.9); continue; }
@@ -2589,8 +2804,8 @@ function drawHUD() {
     rr(vw / 2 - w / 2, my, w, mh, 19, 'rgba(20,30,50,.65)');
     for (wi = 0; wi < lines.length; wi++) txt(lines[wi], vw / 2, my + 12 + fs / 2 + wi * (fs + 5), fs, '#ffffff');
   }
-  if (!msg && fmsgT > 0 && inForest()) msg = 'Floresta: o pântano deixa você lento e a teia da aranha prende por 1s. Leve a carne ao acampamento!';
-  if (hintSell && !msg && !inForest()) {
+  if (!msg && fmsgT > 0 && inForest()) msg = 'Floresta: tudo recomeça aqui. Cace, grelhe e venda carne da floresta! O pântano deixa você lento e a teia da aranha prende por 1s.';
+  if (hintSell && !msg) {
     var hy = narrow ? 130 : 14;
     rr(vw / 2 - 120, hy, 240, 34, 17, 'rgba(20,30,50,.7)');
     txt('Vá ao balcão para vender', vw / 2, hy + 17, 17, '#ffe082');
@@ -2601,8 +2816,8 @@ function drawHUD() {
     txt('Você desmaiou!', vw / 2, bay + 17, 22, '#ffffff'); txt('Voltando ao acampamento...', vw / 2, bay + 36, 12, '#ffe0e0');
   }
   ctx.restore();
-  rr(-10, vh - 36 - sB, vw + 20, 46 + sB, 0, '#1f78d8'); ctx.fillStyle = '#58a8f5'; ctx.fillRect(0, vh - 36 - sB, vw, 3);
-  txt('Caça na Tundra', vw / 2, vh - 17 - sB, 20, '#ffffff');
+  rr(-10, vh - 36 - sB, vw + 20, 46 + sB, 0, SC.f ? '#2e7d32' : '#1f78d8'); ctx.fillStyle = SC.f ? '#7bc46a' : '#58a8f5'; ctx.fillRect(0, vh - 36 - sB, vw, 3);
+  txt(SC.title, vw / 2, vh - 17 - sB, 20, '#ffffff');
   if (joy.on) {
     ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(joy.ox, joy.oy, 50, 0, TAU); ctx.stroke();
     var dx = joy.cx - joy.ox, dy = joy.cy - joy.oy, dl = Math.sqrt(dx * dx + dy * dy) || 1, m = Math.min(dl, 50);
@@ -2624,6 +2839,26 @@ function drawFlakes() {
   }
   ctx.globalAlpha = 1;
 }
+/* floresta: vaga-lumes (camada de fundo) e folhas caindo, no lugar da neve; usa as mesmas particulas */
+function drawLeaves() {
+  var i, l, f, glow = 0.55 + 0.35 * Math.sin(time * 3);
+  ctx.globalAlpha = 0.5 * glow; ctx.beginPath();
+  for (i = 0; i < flakes.length; i++) { f = flakes[i]; if (f.l !== 0) continue; ctx.moveTo(f.x + f.r * 3.4, f.y); ctx.arc(f.x, f.y, f.r * 3.4, 0, TAU); }
+  ctx.fillStyle = 'rgba(210,255,120,.35)'; ctx.fill();
+  ctx.globalAlpha = Math.min(1, 0.55 + glow * 0.4); ctx.beginPath();
+  for (i = 0; i < flakes.length; i++) { f = flakes[i]; if (f.l !== 0) continue; ctx.moveTo(f.x + f.r, f.y); ctx.arc(f.x, f.y, f.r, 0, TAU); }
+  ctx.fillStyle = '#f4ffa8'; ctx.fill();
+  ctx.globalAlpha = 0.9;
+  for (l = 1; l < 3; l++) for (var c = 0; c < 2; c++) {
+    ctx.beginPath();
+    for (i = 0; i < flakes.length; i++) {
+      f = flakes[i]; if (f.l !== l || (i & 1) !== c) continue;
+      ctx.moveTo(f.x + f.r * 2.2, f.y); ctx.ellipse(f.x, f.y, f.r * 2.2, f.r * 1.1, f.ph, 0, TAU);
+    }
+    ctx.fillStyle = c ? '#9ccc4a' : '#d89a3a'; ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
 function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = inForest() ? '#18331e' : '#cfd9e2'; ctx.fillRect(0, 0, vw, vh);
@@ -2633,7 +2868,7 @@ function draw() {
   ctx.setTransform(dpr * Z, 0, 0, dpr * Z, dpr * (vw / 2 - cam.x * Z + shx), dpr * (vh / 2 - cam.y * Z + shy));
   drawGround(); drawEntities(); drawOverlay();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (!inForest()) drawFlakes();
+  if (inForest()) drawLeaves(); else drawFlakes();
   drawHUD();
 }
 
@@ -2676,14 +2911,21 @@ document.getElementById('sim').addEventListener('click', function () {
 });
 
 resize(); initWorld(); makeBears(); load();
+stashFields(); bindScene(curSc);
 P.hp = pHpMax(); for (var hi0 = 0; hi0 < HUNTERS.length; hi0++) HUNTERS[hi0].hp = hHpMax();
 snowTex = bakeSnow(); campTex = bakeCamp();
 cam.x = px(P.x, P.y); cam.y = py(P.x, P.y) - 20;
 window.__dbg = { hitBear: hitBear, updBears: updBears, updShots: updShots, update: update, draw: draw, mapHasGun: mapHasGun, padOn: padOn, pDmg: pDmg, cookSlots: cookSlots, cookT: cookT, grillMax: grillMax, SLOT_STEP: SLOT_STEP, zoneHas: zoneHas, tigerBody: tigerBody, setWeapon: setWeapon, padMode: padMode, needs: needs, qMax: qMax, flowMul: flowMul, mtype: mtype, VAL: VAL, owned: owned, bestW: bestW, nHunters: nHunters, serve: serve, STEAKP: STEAKP, ARSEGS: ARSEGS, ENTER: ENTER, LEAVE: LEAVE, SLOT0: SLOT0, slotPos: slotPos, spCache: spCache, flies: flies, hunterZone: hunterZone, STY_HS: STY_HS, UNLOAD: UNLOAD, HUNTERS: HUNTERS, WEAPONS: WEAPONS, CASHIER: CASHIER, CASHIER2: CASHIER2, hasCash2: hasCash2, typeLimit: typeLimit, typeCounts: typeCounts, pickRaw: pickRaw, unlockedTypes: unlockedTypes, WANT_MAX: WANT_MAX, updGrill: updGrill, spawnCustomer: spawnCustomer, shots: shots, RSELL: RCOUNTER, USE_S: USE_S, BEAR_MIN: BEAR_MIN, aliveZ: aliveZ, hunterOn: hunterOn, hCap: hCap, curW: curW, padLock: padLock, hint: function () { return hintSell; }, G: G, P: P, HUNTER: HUNTER, cam: cam, bears: bears, meats: meats, queue: queue, customers: customers, PADS: PADS, ZONES: ZONES, ALLSEGS: ALLSEGS, COLS: COLS, rdist: rdist, freeAt: freeAt, pushOut: pushOut, RGRILL: RGRILL, RDESK: RDESK, RCOUNTER: RCOUNTER, USE_D: USE_D, PAD_H: PAD_H, DWELL: DWELL, BT: BT, inCamp: inCamp, hurt: hurt, shk: shk, pHpMax: pHpMax, hHpMax: hHpMax, spCount: function () { return spCount; }, spCache: spCache, statics2: statics, customers2: customers, banner: function () { return banner; }, GATES: GATES, SEGS: SEGS, statics: statics,
+  SCN: SCN, GEO: GEO, SCS: SCS, switchTo: switchTo, bindScene: bindScene, stashFields: stashFields, mkLv: mkLv, curSc: function () { return curSc; }, VALnow: function () { return VAL; }, CUSTF: CUSTF, zoneSc: zoneSc, FOX: FOX, FOY: FOY, hDmg: hDmg, drawLeaves: drawLeaves, pickWant: pickWant, needsX: needs, fc: function () { return fcampTex; }, KEY: KEY,
   inForest: inForest, travel: travel, pSpeedNow: pSpeedNow, applyWeb: applyWeb, webs: webs, inSwamp: inSwamp, load: load, FSPAWN: FSPAWN, fstatics: fstatics, updPads: updPads, pSpeed: pSpeed,
   update: update, draw: draw, frame: frame, save: save, keys: keys, joy: joy, navTarget: navTarget, capMax: capMax, cost: cost, zoneOpen: zoneOpen,
   consts: { WW: WW, WH: WH, CX0: CX0, CY0: CY0, CX1: CX1, CY1: CY1, STOCK_MAX: STOCK_MAX, GRILL_MAX: GRILL_MAX, FENCE_T: FENCE_T },
   tut: function () { return tut; } };
+/* nos testes, a geometria que muda por cenario sempre reflete o cenario ativo */
+Object.defineProperties(window.__dbg, {
+  RGRILL: { get: function () { return RGRILL; } }, RDESK: { get: function () { return RDESK; } }, RCOUNTER: { get: function () { return RCOUNTER; } }, RSELL: { get: function () { return RCOUNTER; } },
+  SLOT0: { get: function () { return SLOT0; } }, ENTER: { get: function () { return ENTER; } }, LEAVE: { get: function () { return LEAVE; } }, UNLOAD: { get: function () { return UNLOAD; } }, GATES: { get: function () { return GATES; } }
+});
 requestAnimationFrame(frame);
 })();
 </script>
