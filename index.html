@@ -2940,7 +2940,9 @@ function hasProgress() {
   } catch (e) {}
   return false;
 }
+var uiFade = null; /* fade visual de troca de tela: {t} em segundos, so desenho */
 function setScreen(n) {
+  if (n !== screen) uiFade = { t: 0 };
   screen = n; uiPress = null; mapDrag = null; joy.on = false; keys = {};
   if (n === 'menu') uiProg = hasProgress();
   if (n === 'map') openMap();
@@ -3836,6 +3838,20 @@ function drawScreen() {
   for (i = 0; i < L.length; i++) drawBtn(L[i]);
 }
 
+function drawFade(dt) {
+  var k, a;
+  if (!uiFade) return;
+  uiFade.t += dt;
+  k = uiFade.t / 0.3;
+  if (k >= 1) { uiFade = null; return; }
+  a = (1 - k) * (1 - k);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.globalAlpha = a; ctx.fillStyle = '#0b0f14';
+  ctx.fillRect(0, 0, vw, vh);
+  ctx.globalAlpha = 1;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
 /* ---------- entrada e ciclo ---------- */
 var touchUI = ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0;
 var last = 0;
@@ -3844,6 +3860,7 @@ function frame(ts) {
   uiT += dt;
   if (screen === 'map') updMap(dt);
   if (screen === 'game') { update(dt); draw(); } else drawScreen();
+  drawFade(dt);
   requestAnimationFrame(frame);
 }
 window.addEventListener('keydown', function (e) {
