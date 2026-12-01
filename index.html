@@ -2123,7 +2123,7 @@ function tigerBody(d, ang, fr, hit) {
 }
 /* ---------- jacare ---------- */
 function crocBody(d, ang, fr, hit) {
-  var ph = fr > 0 ? (fr - 1) / 6 * TAU : 0, mv = fr > 0 ? 1 : 0, c = d.pal, hx = Math.cos(ang), hy = Math.sin(ang), headFirst = (hx + hy) < 0, k, i, q, s1, s2;
+  var ph = fr > 0 ? (fr - 1) / 6 * TAU : 0, mv = fr > 0 ? 1 : 0, c = d.pal, hx = Math.cos(ang), hy = Math.sin(ang), headFirst = (hx + hy) < 0, k, i, q, s, s1, s2;
   q = p3(0, 0, 2);
   ctx.save(); ctx.translate(q[0], q[1]); ctx.transform(C30, S30, -C30, S30, 0, 0); ctx.rotate(ang);
   ctx.fillStyle = 'rgba(10,30,20,.45)'; ctx.beginPath(); ctx.ellipse(0, 0, d.L * 1.5, d.W * 1.5, 0, 0, TAU); ctx.fill(); ctx.restore();
