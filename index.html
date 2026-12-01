@@ -3378,6 +3378,7 @@ function menuScene() {
 }
 function drawBtn(b) {
   if (screen === 'menu') { drawMenuBtn(b); return; }
+  if (screen === 'map') { drawMapBtn(b); return; }
   var pr = uiPress === b.id, fill = b.off ? '#8896a3' : (b.main ? '#ff7043' : (b.small ? 'rgba(25,45,75,.62)' : '#1f78d8'));
   var dy = pr ? 3 : 0;
   if (!b.small && !b.off) rr(b.x, b.y + 4, b.w, b.h, 16, b.main ? '#b23c17' : '#14508f');
@@ -3388,71 +3389,441 @@ function drawBtn(b) {
     for (k = -1; k <= 1; k++) { rrPath(cx - 11, cy + k * 7 - 2, 22, 4, 2); ctx.fill(); }
   } else txt(b.label, b.x + b.w / 2, b.y + b.h / 2 + dy, b.small ? 15 : 24, b.off ? '#dfe6ec' : '#ffffff');
 }
+/* ---------- mapa em trilha: mundo pre-renderizado, trilha, medalhoes e avatar (so visual) ---------- */
+var mapKey = '', mapScn = null, mapTex = [], mapSeed = 1, mapSpk = [], mapLastT = 0, MAP_STRIP = 600;
+function mr() { mapSeed = (mapSeed * 16807) % 2147483647; return (mapSeed - 1) / 2147483646; }
+function mpPine(x, y, s, snow, col) {
+  var h = s * 1.7, k, yt, hw;
+  ell(x + s * 0.15, y + 1, s * 0.5, s * 0.14, 0, 'rgba(0,0,0,.2)');
+  rr(x - s * 0.07, y - s * 0.25, s * 0.14, s * 0.25, 1, '#4a3020');
+  for (k = 0; k < 3; k++) {
+    yt = y - h + k * h * 0.27; hw = s * (0.3 + k * 0.14);
+    poly([x, yt, x + hw, yt + h * 0.42, x - hw, yt + h * 0.42], col, 'rgba(0,0,0,.28)', 1);
+    poly([x, yt, x + hw * 0.5, yt + h * 0.22, x + hw, yt + h * 0.42, x + hw * 0.2, yt + h * 0.42], 'rgba(0,0,0,.14)');
+    if (snow) poly([x, yt, x + hw * 0.55, yt + h * 0.2, x + hw * 0.2, yt + h * 0.17, x, yt + h * 0.24, x - hw * 0.3, yt + h * 0.17, x - hw * 0.55, yt + h * 0.2], '#f4f9ff');
+  }
+}
+function mpOak(x, y, s) {
+  ell(x + s * 0.2, y + 1, s * 0.6, s * 0.16, 0, 'rgba(0,0,0,.22)');
+  rr(x - s * 0.09, y - s * 0.6, s * 0.18, s * 0.6, 2, '#5b3a1e');
+  circ(x, y - s * 0.95, s * 0.6, '#1f5a2b'); circ(x - s * 0.3, y - s * 0.7, s * 0.4, '#256a33'); circ(x + s * 0.3, y - s * 0.72, s * 0.4, '#256a33');
+  circ(x, y - s * 0.98, s * 0.5, '#2f8040'); circ(x - s * 0.12, y - s * 1.12, s * 0.26, '#4aa65a'); circ(x + s * 0.22, y - s * 0.86, s * 0.14, '#4aa65a');
+}
+function mpRock(x, y, s, c1, c2, snow) {
+  ell(x + s * 0.1, y + 1, s * 1.05, s * 0.25, 0, 'rgba(0,0,0,.2)');
+  poly([x - s, y, x - s * 0.7, y - s * 0.7, x - s * 0.1, y - s, x + s * 0.6, y - s * 0.75, x + s, y], c1, 'rgba(0,0,0,.35)', 1.2);
+  poly([x - s * 0.7, y - s * 0.7, x - s * 0.1, y - s, x + s * 0.1, y - s * 0.4, x - s * 0.5, y - s * 0.3], c2);
+  if (snow) poly([x - s * 0.7, y - s * 0.7, x - s * 0.1, y - s, x + s * 0.6, y - s * 0.75, x + s * 0.3, y - s * 0.6, x, y - s * 0.7, x - s * 0.4, y - s * 0.55], '#ffffff');
+}
+function mpCactus(x, y, s) {
+  ell(x + s * 0.2, y + 1, s * 0.6, s * 0.15, 0, 'rgba(90,50,10,.25)');
+  rr(x - s * 0.14, y - s * 1.2, s * 0.28, s * 1.2, s * 0.14, '#4f9a45', '#2a5a28', 1.2);
+  rr(x - s * 0.55, y - s * 0.85, s * 0.2, s * 0.5, s * 0.1, '#4f9a45', '#2a5a28', 1.2); rr(x - s * 0.55, y - s * 0.5, s * 0.42, s * 0.16, s * 0.08, '#4f9a45', '#2a5a28', 1.2);
+  rr(x + s * 0.35, y - s * 0.95, s * 0.2, s * 0.5, s * 0.1, '#4f9a45', '#2a5a28', 1.2); rr(x + s * 0.12, y - s * 0.6, s * 0.42, s * 0.16, s * 0.08, '#4f9a45', '#2a5a28', 1.2);
+  seg(x - s * 0.04, y - s * 1.1, x - s * 0.04, y - s * 0.1, 'rgba(255,255,255,.25)', 1.4);
+}
+function mpReeds(x, y, s) {
+  var j, tx, ty;
+  for (j = -2; j <= 2; j++) {
+    tx = x + j * 3 + j * 1.2; ty = y - s * (0.75 + 0.25 * ((j + 2) % 2));
+    seg(x + j * 3, y, tx, ty, '#5f8a3a', 2); ell(tx, ty - 2, 1.8, 4.5, 0, '#6b4423');
+  }
+}
+function mpLava(x, y, rx, ry) {
+  blotch(x, y, rx * 1.7, ry * 1.8, 0, 'rgba(255,110,40,.35)');
+  ell(x, y, rx + 4, ry + 3, 0, '#1c0c0c'); ell(x, y, rx, ry, 0, '#e0501a'); ell(x + rx * 0.05, y, rx * 0.72, ry * 0.7, 0, '#ff8a28'); ell(x - rx * 0.1, y - ry * 0.1, rx * 0.4, ry * 0.36, 0, '#ffd060');
+}
+function mpVolc(x, y, s) {
+  poly([x - s * 1.3, y, x - s * 0.3, y - s * 1.1, x + s * 0.3, y - s * 1.1, x + s * 1.3, y], '#3a1c1c', '#140808', 2);
+  poly([x + s * 0.3, y - s * 1.1, x + s * 1.3, y, x + s * 0.5, y], 'rgba(0,0,0,.28)');
+  poly([x - s * 0.12, y - s * 1.05, x + s * 0.12, y - s * 1.05, x + s * 0.3, y - s * 0.4, x + s * 0.18, y, x - s * 0.1, y, x - s * 0.2, y - s * 0.5], '#ff7a22');
+  ell(x, y - s * 1.1, s * 0.34, s * 0.1, 0, '#ffc04a', '#7a2a10', 1.5);
+}
+function mpSign(x, y, s, f) {
+  ell(x, y + 1, 12 * s, 3 * s, 0, 'rgba(0,0,0,.25)');
+  rr(x - 2 * s, y - 26 * s, 4 * s, 26 * s, 1, '#5a3a1e', '#2b180c', 1);
+  poly([x - 17 * s * f, y - 24 * s, x + 13 * s * f, y - 24 * s, x + 20 * s * f, y - 18 * s, x + 13 * s * f, y - 12 * s, x - 17 * s * f, y - 12 * s], '#c58a4e', '#2b180c', 1.4);
+  seg(x - 12 * s * f, y - 20 * s, x + 9 * s * f, y - 20 * s, 'rgba(60,30,10,.45)', 1.4); seg(x - 12 * s * f, y - 16 * s, x + 6 * s * f, y - 16 * s, 'rgba(60,30,10,.45)', 1.4);
+}
+function mpTorch(x, y) {
+  ell(x, y + 1, 7, 2.4, 0, 'rgba(0,0,0,.25)');
+  rr(x - 2, y - 28, 4, 28, 1, '#5a3a1e', '#2b180c', 1); rr(x - 5, y - 32, 10, 6, 2, '#4a4f58', '#1c1f24', 1.2);
+}
+function mpTent(x, y, c1, c2) {
+  ell(x + 4, y + 1, 26, 5, 0, 'rgba(0,0,0,.25)');
+  poly([x - 24, y, x, y - 34, x + 24, y], c1, '#2b180c', 1.6); poly([x, y - 34, x + 24, y, x + 6, y, x, y - 10], c2);
+  poly([x - 7, y, x, y - 16, x + 7, y], '#241410'); seg(x, y - 34, x, y - 40, '#5a3a1e', 2); poly([x, y - 40, x + 9, y - 37, x, y - 34], '#d8442a');
+}
+function mpItem(it) {
+  var k = it.k, x = it.x, y = it.y, s = it.s, j;
+  if (k === 'pineS') mpPine(x, y, s, true, '#2f6f58');
+  else if (k === 'pineD') mpPine(x, y, s, false, '#1f5a35');
+  else if (k === 'oak') mpOak(x, y, s);
+  else if (k === 'bush') { ell(x, y + 1, s * 0.9, s * 0.2, 0, 'rgba(0,0,0,.2)'); circ(x - s * 0.3, y - s * 0.3, s * 0.4, '#2a6e36'); circ(x + s * 0.3, y - s * 0.3, s * 0.4, '#2a6e36'); circ(x, y - s * 0.5, s * 0.46, '#379146'); circ(x - s * 0.1, y - s * 0.65, s * 0.18, '#58b868'); }
+  else if (k === 'flower') for (j = 0; j < 4; j++) { circ(x + (j - 1.5) * s * 0.5, y - (j % 2) * 3, 2, ['#ffd54f', '#ff8a80', '#ffffff', '#b39ddb'][j]); }
+  else if (k === 'rockS') mpRock(x, y, s, '#8e9bb0', '#c7d2e0', true);
+  else if (k === 'rockM') mpRock(x, y, s, '#7d8478', '#a0a89a', false);
+  else if (k === 'rockD') mpRock(x, y, s, '#4a3a3c', '#6b5456', false);
+  else if (k === 'rockSand') mpRock(x, y, s, '#b08a55', '#d2ab74', false);
+  else if (k === 'drift') { ell(x, y, s * 1.4, s * 0.38, 0, '#ffffff'); ell(x - s * 0.3, y + s * 0.08, s * 0.9, s * 0.18, 0, 'rgba(150,180,215,.35)'); }
+  else if (k === 'cactus') mpCactus(x, y, s);
+  else if (k === 'spike') { poly([x - s * 0.4, y, x - s * 0.1, y - s * 1.3, x + s * 0.15, y - s * 0.5, x + s * 0.5, y], '#2e1a1c', '#0e0606', 1.4); seg(x - s * 0.1, y - s * 1.2, x + s * 0.02, y - s * 0.4, 'rgba(255,120,40,.7)', 1.6); }
+  else if (k === 'crack') { ctx.strokeStyle = 'rgba(255,120,40,.85)'; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x - s, y); ctx.lineTo(x - s * 0.4, y - s * 0.3); ctx.lineTo(x, y + s * 0.1); ctx.lineTo(x + s * 0.5, y - s * 0.25); ctx.lineTo(x + s, y); ctx.stroke(); }
+}
+function mapClear(x, y, d) {
+  var P = mapScn.pts, i;
+  for (i = 0; i < P.length; i++) if ((P[i][0] - x) * (P[i][0] - x) + (P[i][1] - y) * (P[i][1] - y) < d * d) return false;
+  return true;
+}
+function mapSide(y) {
+  var a = vw * 0.17, b = vw * 0.83, P = mapScn.pts, i, da = 1e9, db = 1e9, d;
+  for (i = 0; i < P.length; i++) {
+    d = Math.abs(P[i][1] - y); if (d > 120) continue;
+    da = Math.min(da, Math.abs(P[i][0] - a)); db = Math.min(db, Math.abs(P[i][0] - b));
+  }
+  return da >= db ? a : b;
+}
+/* monta a cena do mapa (listas de itens com sementes fixas) e as texturas do mundo em faixas */
+function mapBuild() {
+  var key = vw + 'x' + sT + 'x' + sB + 'x' + dpr, H, ys = [], i, k, r, sc, t, p, q, n, x, y, tries, top, bot, kinds, it, f, ln, nx, ny, dd, y0, h, c, sd;
+  if (key === mapKey) return;
+  mapKey = key; mapSeed = 4242; mapTex = []; H = mapH();
+  sc = mapScn = { H: H, ys: ys, bnd: [], pts: [], items: [], feats: [], decos: [], blots: [], torches: [], volc: null, lakeY: 0 };
+  for (i = 0; i < MAPN.length; i++) ys.push(mapPos(i).y);
+  for (i = 0; i < MAPN.length - 1; i++) sc.bnd.push((ys[i] + ys[i + 1]) / 2);
+  for (i = 0; i < MAPN.length - 1; i++) for (k = 0; k <= 24; k++) { p = mapBez(i, k / 24); sc.pts.push([p.x, p.y]); }
+  for (i = 0; i < MAPN.length; i++) sc.pts.push([mapPos(i).x, ys[i]]);
+  sd = clampN(vw / 390, 0.8, 1.6);
+  kinds = [['pineS', 'pineS', 'pineS', 'rockS', 'drift', 'pineS'], ['oak', 'pineD', 'oak', 'bush', 'rockM', 'flower', 'oak'], ['cactus', 'cactus', 'rockSand', 'cactus'], ['rockD', 'spike', 'rockD', 'crack', 'spike']];
+  for (r = 0; r < 4; r++) {
+    top = r === 3 ? 0 : sc.bnd[r]; bot = r === 0 ? H : sc.bnd[r - 1];
+    /* regiao r: 0 tundra (embaixo) ... 3 vulcao (em cima) */
+    n = Math.round((bot - top) / 20 * sd);
+    for (i = 0; i < n; i++) {
+      for (tries = 0; tries < 8; tries++) {
+        x = 14 + mr() * (vw - 28); y = top + 20 + mr() * (bot - top - 30); f = kinds[r][Math.floor(mr() * kinds[r].length)];
+        it = { k: f, x: x, y: y, s: f === 'flower' ? 4 : (f.indexOf('pine') === 0 ? 20 + mr() * 12 : (f === 'oak' ? 22 + mr() * 10 : 11 + mr() * 9)) };
+        if (mapClear(x, y, 46 + it.s * 0.5)) { sc.items.push(it); break; }
+      }
+    }
+    for (i = 0; i < Math.round(8 * sd * (bot - top) / 250); i++) sc.blots.push({ x: mr() * vw, y: top + mr() * (bot - top), rx: 30 + mr() * 60, ry: 12 + mr() * 22, r: r });
+  }
+  sc.items.sort(function (a, b) { return a.y - b.y; });
+  /* elementos grandes do chao: lago congelado, pantano, dunas, lava, vulcao */
+  y = (sc.bnd[0] + H) / 2 - 20; x = mapSide(y); sc.feats.push({ k: 'lake', x: x, y: y, rx: Math.min(64, vw * 0.15), ry: 24 });
+  y = (sc.bnd[0] + sc.bnd[1]) / 2; x = mapSide(y); sc.feats.push({ k: 'swamp', x: x, y: y, rx: Math.min(66, vw * 0.16), ry: 28 });
+  for (i = 0; i < 3; i++) { y = sc.bnd[1] + (sc.bnd[2] - sc.bnd[1]) * (0.18 + 0.32 * i); x = mapSide(y) + (i - 1) * 8; sc.feats.push({ k: 'dune', x: x, y: y, rx: Math.min(80, vw * 0.2), ry: 20 }); }
+  for (i = 0; i < 2; i++) { y = sc.bnd[2] * (0.35 + 0.4 * i) + 40; x = mapSide(y); sc.feats.push({ k: 'lava', x: x, y: y, rx: Math.min(46, vw * 0.11), ry: 16 }); }
+  y = sT + 100; x = mapSide(y); sc.volc = { x: x, y: y + 40, s: Math.min(54, vw * 0.13) }; sc.feats.push({ k: 'volc', x: x, y: y + 40, s: sc.volc.s });
+  /* decoracoes pelo caminho: placa, tocha dupla e tenda */
+  for (i = 0; i < MAPN.length - 1; i++) {
+    for (k = 0; k < 3; k++) {
+      t = [0.3, 0.5, 0.72][k]; p = mapBez(i, t); q = mapBez(i, t + 0.02); dd = mapBez(i, t - 0.02);
+      nx = q.y - dd.y; ny = -(q.x - dd.x); ln = Math.sqrt(nx * nx + ny * ny) || 1; nx /= ln; ny /= ln;
+      if (k === 0) sc.decos.push({ k: 'sign', x: p.x + nx * 34, y: p.y + ny * 34, f: nx > 0 ? 1 : -1 });
+      else if (k === 1) {
+        sc.decos.push({ k: 'torch', x: p.x + nx * 28, y: p.y + ny * 28 }); sc.decos.push({ k: 'torch', x: p.x - nx * 28, y: p.y - ny * 28 });
+        sc.torches.push([p.x + nx * 28, p.y + ny * 28 - 32], [p.x - nx * 28, p.y - ny * 28 - 32]);
+      } else if (i < 2) sc.decos.push({ k: 'tent', x: p.x - nx * 46, y: p.y - ny * 46, c: i });
+    }
+  }
+  sc.decos.sort(function (a, b) { return a.y - b.y; });
+  for (y0 = 0; y0 < H; y0 += MAP_STRIP) {
+    h = Math.min(MAP_STRIP, H - y0);
+    c = bakeTex(0, y0, vw, h, (function (a, b) { return function () { mapPaintStrip(a, b); }; })(y0, y0 + h), dpr);
+    if (!c) { mapTex = []; break; }
+    mapTex.push({ c: c, y: y0, h: h });
+  }
+}
+function mapGround(H, bnd) {
+  var d = 60 / H;
+  return lg(0, 0, 0, H, [[0, '#1c0c10'], [Math.max(0.01, (bnd[2] - 60) / H), '#3a1714'], [(bnd[2] + 60) / H, '#d6b676'], [(bnd[1] - 60) / H, '#dcc080'],
+    [(bnd[1] + 60) / H, '#2f6b3e'], [(bnd[0] - 60) / H, '#3a7a46'], [(bnd[0] + 60) / H, '#e4eef7'], [1, '#d3e4f2']]);
+}
+function mapPaintStrip(ya, yb) {
+  var sc = mapScn, H = sc.H, i, k, j, b, f, it, d, P, rc = ['#e8f2fb', '#1f5a30', '#cfa95e', '#6a2a1c'], dirt = ['#b49a78', '#b3834e', '#c19a5e'], pts, g, a, p, nx, ny, s;
+  ctx.fillStyle = mapGround(H, sc.bnd); ctx.fillRect(0, ya, vw, yb - ya);
+  for (i = 0; i < sc.blots.length; i++) { b = sc.blots[i]; if (b.y > ya - 60 && b.y < yb + 60) blotch(b.x, b.y, b.rx, b.ry, 0, ['rgba(160,190,225,.35)', 'rgba(20,70,35,.4)', 'rgba(150,100,40,.25)', 'rgba(255,90,30,.16)'][b.r]); }
+  for (i = 0; i < sc.feats.length; i++) {
+    f = sc.feats[i]; if (f.y < ya - 130 || f.y > yb + 130) continue;
+    if (f.k === 'lake') {
+      ell(f.x, f.y + 3, f.rx + 6, f.ry + 5, 0, 'rgba(120,150,190,.45)'); ell(f.x, f.y, f.rx + 3, f.ry + 3, 0, '#f4faff');
+      ell(f.x, f.y, f.rx, f.ry, 0, lg(f.x, f.y - f.ry, f.x, f.y + f.ry, [[0, '#cdeaf9'], [1, '#86bde4']]));
+      ell(f.x - f.rx * 0.25, f.y - f.ry * 0.3, f.rx * 0.4, f.ry * 0.18, -0.2, 'rgba(255,255,255,.6)');
+      seg(f.x - f.rx * 0.5, f.y + 2, f.x - f.rx * 0.1, f.y - 3, 'rgba(255,255,255,.7)', 1.2); seg(f.x - f.rx * 0.1, f.y - 3, f.x + f.rx * 0.2, f.y + 5, 'rgba(255,255,255,.7)', 1.2); seg(f.x + f.rx * 0.2, f.y + 5, f.x + f.rx * 0.6, f.y, 'rgba(255,255,255,.7)', 1.2);
+    } else if (f.k === 'swamp') {
+      ell(f.x, f.y, f.rx + 8, f.ry + 6, 0, '#224d2a'); ell(f.x, f.y, f.rx + 3, f.ry + 3, 0, '#7a8a4a');
+      ell(f.x, f.y, f.rx, f.ry, 0, lg(f.x, f.y - f.ry, f.x, f.y + f.ry, [[0, '#4a8a78'], [1, '#1f5048']]));
+      ell(f.x + f.rx * 0.2, f.y - f.ry * 0.3, f.rx * 0.5, f.ry * 0.15, 0, 'rgba(200,255,230,.25)');
+      for (j = 0; j < 4; j++) ell(f.x - f.rx * 0.5 + j * f.rx * 0.35, f.y + (j % 2 ? 6 : -4), 6, 3, 0, '#5cae5a');
+      mpReeds(f.x - f.rx * 0.95, f.y + 6, 22); mpReeds(f.x + f.rx * 0.9, f.y + 8, 26); mpReeds(f.x + f.rx * 0.3, f.y - f.ry * 0.95, 18); mpReeds(f.x - f.rx * 0.5, f.y + f.ry * 0.9, 20);
+    } else if (f.k === 'dune') {
+      ell(f.x, f.y + 4, f.rx, f.ry, 0, '#c99a4e'); ell(f.x, f.y, f.rx, f.ry, 0, '#e6c47c'); ell(f.x - f.rx * 0.15, f.y - f.ry * 0.25, f.rx * 0.7, f.ry * 0.5, 0, '#f3dba0');
+      ctx.strokeStyle = 'rgba(150,100,40,.35)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(f.x, f.y + f.ry * 0.4, f.rx * 0.8, Math.PI * 1.1, Math.PI * 1.7); ctx.stroke();
+    } else if (f.k === 'lava') mpLava(f.x, f.y, f.rx, f.ry);
+    else if (f.k === 'volc') mpVolc(f.x, f.y, f.s);
+  }
+  /* caminho de terra: sombra, borda, terra e miolo claro */
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (i = 0; i < MAPN.length - 1; i++) {
+    ctx.beginPath(); pts = [];
+    for (k = 0; k <= 24; k++) { p = mapBez(i, k / 24); pts.push([p.x, p.y]); if (k) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); }
+    ctx.strokeStyle = 'rgba(0,0,0,.22)'; ctx.lineWidth = 50; ctx.save(); ctx.translate(0, 3); ctx.stroke(); ctx.restore();
+    ctx.strokeStyle = '#4a2f18'; ctx.lineWidth = 46; ctx.stroke();
+    ctx.strokeStyle = dirt[i]; ctx.lineWidth = 38; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,235,190,.22)'; ctx.lineWidth = 22; ctx.stroke();
+    mapPrintsAlong(pts, 22, 'rgba(70,40,18,.32)');
+    for (j = 0; j < 14; j++) {
+      k = Math.floor(mr() * 24); a = pts[k]; p = pts[k + 1] || pts[k]; nx = p[1] - a[1]; ny = -(p[0] - a[0]); d = Math.sqrt(nx * nx + ny * ny) || 1;
+      s = (mr() - 0.5) * 30; ell(a[0] + nx / d * s, a[1] + ny / d * s, 2 + mr() * 2.2, 1.4 + mr(), mr() * 3, mr() < 0.5 ? 'rgba(90,60,35,.6)' : 'rgba(235,215,180,.55)');
+    }
+  }
+  for (i = 0; i < sc.items.length; i++) { it = sc.items[i]; if (it.y > ya - 70 && it.y < yb + 50) mpItem(it); }
+  for (i = 0; i < sc.decos.length; i++) {
+    d = sc.decos[i]; if (d.y < ya - 60 || d.y > yb + 50) continue;
+    if (d.k === 'sign') mpSign(d.x, d.y, 1, d.f); else if (d.k === 'torch') mpTorch(d.x, d.y);
+    else mpTent(d.x, d.y, d.c ? '#6f9a5a' : '#c9d6e6', d.c ? '#4a6f3e' : '#8fa4bd');
+  }
+  /* nevoa fixa sobre o deserto e o vulcao */
+  g = lg(0, 0, 0, sc.bnd[1] + 40, [[0, 'rgba(120,70,90,.5)'], [0.7, 'rgba(210,190,205,.28)'], [1, 'rgba(230,220,230,0)']]);
+  ctx.fillStyle = g; ctx.fillRect(0, ya, vw, Math.max(0, Math.min(yb, sc.bnd[1] + 40) - ya));
+}
+function mapPrintsAlong(pts, step, col) {
+  var i, side = 1, x, y, dx, dy, L, t, ang;
+  ctx.fillStyle = col; ctx.beginPath();
+  for (i = 0; i < pts.length - 1; i++) {
+    dx = pts[i + 1][0] - pts[i][0]; dy = pts[i + 1][1] - pts[i][1]; L = Math.sqrt(dx * dx + dy * dy) || 1; ang = Math.atan2(dy, dx);
+    for (t = 0; t < L; t += step) { x = pts[i][0] + dx / L * t - dy / L * side * 5; y = pts[i][1] + dy / L * t + dx / L * side * 5; ctx.moveTo(x + 3, y); ctx.ellipse(x, y, 3, 1.8, ang, 0, TAU); side = -side; }
+  }
+  ctx.fill();
+}
+/* arte dos medalhoes (cena de cada bioma, em coordenadas locais, raio 34) */
 function mapIcon(i, x, y, s) {
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.beginPath(); ctx.arc(0, 0, 34, 0, TAU); ctx.clip();
   if (i === 0) {
-    poly([-16, 10, -4, -12, 4, -2, 9, -9, 18, 10], '#ffffff', '#6f8fb3', 1.6);
-    poly([-4, -12, -9, -3, -4, -5, 0, -2, 4, -2], '#bcd8f2');
+    ctx.fillStyle = lg(0, -34, 0, 34, [[0, '#8fc6ee'], [1, '#eaf5fd']]); ctx.fillRect(-34, -34, 68, 68);
+    poly([-40, 20, -14, -14, 0, 4, 14, -6, 40, 20], '#c4d8ec');
+    poly([-30, 26, -2, -26, 30, 26], '#f6faff', '#8aa8c8', 1.2); poly([-2, -26, 30, 26, 8, 26, -2, -2], '#b4cbe3');
+    poly([-2, -26, -10, -12, -4, -14, 0, -8, 5, -14, 8, -10], '#ffffff');
+    ell(0, 30, 40, 12, 0, '#ffffff'); mpPine(-22, 24, 11, true, '#2f6f58'); mpPine(24, 25, 9, true, '#2f6f58');
   } else if (i === 1) {
-    rr(-2.5, 4, 5, 9, 1.5, '#6d4a28');
-    poly([-13, 6, 0, -14, 13, 6], '#2e9e4a', '#1b4d20', 1.5); poly([-10, -2, 0, -18, 10, -2], '#43a047', '#1b4d20', 1.5);
+    ctx.fillStyle = lg(0, -34, 0, 34, [[0, '#7fc4e6'], [1, '#e6f3b8']]); ctx.fillRect(-34, -34, 68, 68);
+    ell(-18, 20, 34, 16, 0, '#3a8a48'); ell(22, 24, 36, 16, 0, '#2f7a3e'); ctx.fillStyle = '#2a6a38'; ctx.fillRect(-34, 22, 68, 14);
+    mpPine(-20, 24, 13, false, '#1f5a35'); mpPine(2, 26, 17, false, '#256a3e'); mpOak(22, 26, 12);
   } else if (i === 2) {
-    circ(0, 0, 12, '#ffcc55', '#a87400', 1.5);
-    poly([-14, 12, -6, 2, 0, 12, 7, 4, 14, 12], '#d9a441', '#8a5b00', 1.2);
+    ctx.fillStyle = lg(0, -34, 0, 34, [[0, '#f6a85a'], [1, '#ffe9b0']]); ctx.fillRect(-34, -34, 68, 68);
+    circ(12, -10, 9, '#fff3b0'); circ(12, -10, 14, 'rgba(255,240,170,.3)');
+    ell(-14, 26, 36, 14, 0, '#d9a64e'); ell(20, 30, 32, 14, 0, '#ecc577'); ell(-10, 22, 24, 7, 0, '#f2d596');
+    mpCactus(-16, 20, 14);
   } else {
-    poly([-15, 12, -5, -8, 5, -8, 15, 12], '#6a3b30', '#2c1410', 1.5);
-    poly([-5, -8, 0, -14, 5, -8], '#ff7043');
+    ctx.fillStyle = lg(0, -34, 0, 34, [[0, '#2a1228'], [1, '#9a3322']]); ctx.fillRect(-34, -34, 68, 68);
+    circ(-18, -14, 2, '#ffd9a0'); circ(22, -22, 1.6, '#ffd9a0');
+    poly([-36, 34, -10, -6, 10, -6, 36, 34], '#4a2420', '#1c0c0c', 1.4); poly([10, -6, 36, 34, 18, 34], 'rgba(0,0,0,.3)');
+    poly([-3, -6, 3, -6, 8, 14, 3, 34, -5, 34, -6, 12], '#ff7a22'); ell(0, -7, 11, 3.6, 0, '#ffc04a', '#7a2a10', 1.2);
+    circ(-4, -18, 5, 'rgba(120,100,110,.55)'); circ(3, -26, 7, 'rgba(120,100,110,.4)');
   }
   ctx.restore();
 }
+/* medalhao pre-renderizado: moldura, arte, numero, nome e estado (L bloqueado, O aberto, D concluido) */
+function mapNodeSp(i, st) {
+  return getSp('mm' + i + st, -62, -62, 124, 164, function () {
+    var n = MAPN[i], lock = st === 'L', k, a, w = 100;
+    circ(0, 6, 49, 'rgba(0,0,0,.33)');
+    circ(0, 0, 46, lg(0, -46, 0, 46, lock ? [[0, '#a9b2bd'], [1, '#59626e']] : [[0, '#a8713a'], [0.5, '#7a4d27'], [1, '#4e2f16']]), '#1e1008', 3);
+    circ(0, 0, 41, null, lock ? '#c9d0d8' : '#ffd77a', 2.4); circ(0, 0, 37.5, null, 'rgba(0,0,0,.45)', 2);
+    for (k = 0; k < 8; k++) { a = k * TAU / 8 + 0.4; circ(Math.cos(a) * 43.5, Math.sin(a) * 43.5, 1.7, lock ? '#e4e8ec' : '#ffe9a8', '#2b180c', 0.8); }
+    mapIcon(i, 0, 0, 1);
+    ctx.save(); ctx.beginPath(); ctx.arc(0, 0, 34, 0, TAU); ctx.clip();
+    ell(-10, -16, 24, 12, -0.5, 'rgba(255,255,255,.13)');
+    if (lock) { circ(0, 0, 36, 'rgba(36,44,62,.58)'); }
+    ctx.restore();
+    if (lock) lockIcon(0, 3, 1.6);
+    circ(-35, -35, 12.5, lock ? '#6d7683' : '#d8442a', '#2b180c', 2.4); txt(String(i + 1), -35, -34.5, 15, '#fff3d6');
+    if (st === 'D') {
+      circ(35, -35, 14, '#43a047', '#14401a', 2.6); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(28.5, -35); ctx.lineTo(33.5, -29.5); ctx.lineTo(42, -41); ctx.stroke();
+    }
+    poly([-w / 2 - 9, 53, -w / 2 + 6, 53, -w / 2 + 6, 75, -w / 2 - 9, 75, -w / 2 - 3, 64], lock ? '#454c58' : '#7a1a10', '#2b180c', 1.6);
+    poly([w / 2 + 9, 53, w / 2 - 6, 53, w / 2 - 6, 75, w / 2 + 9, 75, w / 2 + 3, 64], lock ? '#454c58' : '#7a1a10', '#2b180c', 1.6);
+    rr(-w / 2, 50, w, 26, 7, lg(0, 50, 0, 76, lock ? [[0, '#7c8794'], [1, '#4f5865']] : [[0, '#c58a4e'], [1, '#8a5a2c']]), '#2b180c', 2);
+    rr(-w / 2 + 3, 52, w - 6, 8, 4, 'rgba(255,255,255,.15)');
+    txt(n.name, 0, 63.5, 16, lock ? '#e3e8ee' : '#fff3d6');
+    if (lock) { rr(-32, 80, 64, 19, 9.5, '#3b3050', '#1a1228', 1.6); txt('em breve', 0, 90, 12, '#ffe9a8'); }
+  }, 2);
+}
+function mapFogSp() {
+  return getSp('mapfog', -80, -40, 160, 80, function () {
+    var j, P = [[-46, 6, 34, 16], [-14, -8, 40, 20], [20, 4, 38, 18], [48, 8, 28, 13], [0, 14, 54, 14]];
+    for (j = 0; j < P.length; j++) ell(P[j][0], P[j][1], P[j][2], P[j][3], 0, 'rgba(226,220,240,.42)');
+  }, 1);
+}
+function mapCloudSp() {
+  return getSp('mapcloud', -64, -26, 128, 52, function () {
+    var j;
+    ell(0, 14, 54, 9, 0, 'rgba(30,40,70,.12)');
+    for (j = 0; j < 5; j++) ell([-34, -14, 8, 28, 0][j], [4, -4, -6, 2, 6][j], [22, 26, 24, 20, 40][j], [10, 14, 13, 9, 9][j], 0, 'rgba(255,255,255,.7)');
+  }, 1);
+}
+function mapRibbonSp(w) {
+  return getSp('mapribbon' + w, -w / 2 - 22, -22, w + 44, 46, function () {
+    poly([-w / 2 - 18, -12, -w / 2 + 8, -12, -w / 2 + 8, 14, -w / 2 - 18, 14, -w / 2 - 8, 1], '#7a1a10', '#3b1208', 2);
+    poly([w / 2 + 18, -12, w / 2 - 8, -12, w / 2 - 8, 14, w / 2 + 18, 14, w / 2 + 8, 1], '#7a1a10', '#3b1208', 2);
+    rr(-w / 2, -16, w, 32, 5, lg(0, -16, 0, 16, [[0, '#e0503a'], [1, '#8a1f12']]), '#3b1208', 2.2);
+    rr(-w / 2 + 3, -13, w - 6, 9, 3, 'rgba(255,255,255,.2)');
+    txt('Mapa', 0, 1, Math.min(22, w / 3.2), '#fff3c4');
+  }, 2);
+}
+function mapHeadSp() {
+  return getSp('maphd' + vw + 'x' + sT, 0, 0, vw, sT + 78, function () {
+    ctx.fillStyle = lg(0, 0, 0, sT + 78, [[0, 'rgba(12,16,34,.6)'], [1, 'rgba(12,16,34,0)']]); ctx.fillRect(0, 0, vw, sT + 78);
+  }, 1);
+}
+function drawMapBtn(b) {
+  var pr = uiPress === b.id, dy = pr ? 3 : 0, sp = menuBtnSp(b), ax = b.x + 22, cy = b.y + b.h / 2 + dy;
+  if (sp) ctx.drawImage(sp.c, b.x + sp.x0, b.y + dy + sp.y0, sp.w, sp.h); else rr(b.x, b.y + dy, b.w, b.h, 12, '#563820', '#2b180c', 3);
+  if (pr) rr(b.x, b.y + dy, b.w, b.h, 12, 'rgba(30,10,0,.25)');
+  poly([ax + 6, cy - 9, ax - 7, cy, ax + 6, cy + 9, ax + 6, cy + 4, ax + 11, cy + 4, ax + 11, cy - 4, ax + 6, cy - 4], '#fff3d6', '#3b1208', 1.8);
+  txt(b.label, b.x + 26 + (b.w - 26) / 2, cy, 15, '#fff3d6');
+}
+function mapGlow(x, y, r, a) {
+  var sp = menuGlowSp();
+  if (!sp) return;
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a; ctx.drawImage(sp.c, x - r, y - r, r * 2, r * 2); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+}
+function mapTrace(i, t0, t1, sy) {
+  var k, p;
+  ctx.beginPath();
+  for (k = 0; k <= 20; k++) { p = mapBez(i, t0 + (t1 - t0) * k / 20); if (k) ctx.lineTo(p.x, p.y - sy); else ctx.moveTo(p.x, p.y - sy); }
+}
 function drawMap() {
-  var g, i, k, n, p, q, a, pr, open, fx = mapFx, sh, cs = ['#e8f2fb', '#2e6b3a', '#d8b26a', '#4a2320'];
+  var i, k, n, p, q, a, sy = mapScroll, fx = mapFx, sc, open, cur, sh, sp, dt, mov, hop, yl, y, g, pr, lf, ph, c;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g = ctx.createLinearGradient(0, mapH() - mapScroll, 0, -mapScroll);
-  g.addColorStop(0, '#dcecf8'); g.addColorStop(0.3, '#cfe6f7'); g.addColorStop(0.42, '#6faa6a'); g.addColorStop(0.6, '#3d7a48');
-  g.addColorStop(0.72, '#d9bd7c'); g.addColorStop(0.86, '#a85a35'); g.addColorStop(1, '#3a1f1c');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, vw, vh);
-  /* trilha tracejada: caminho aberto em claro, caminho bloqueado em cinza */
+  mapBuild(); sc = mapScn; dt = clampN(uiT - mapLastT, 0, 0.05); mapLastT = uiT;
+  /* mundo pre-renderizado (faixas) */
+  if (mapTex.length) {
+    for (i = 0; i < mapTex.length; i++) {
+      y = Math.round((mapTex[i].y - sy) * dpr) / dpr;
+      if (y + mapTex[i].h < 0 || y > vh) continue;
+      ctx.drawImage(mapTex[i].c, 0, y, vw, mapTex[i].h + 1 / dpr);
+    }
+  } else {
+    ctx.fillStyle = lg(0, sc.H - sy, 0, -sy, [[0, '#dcecf8'], [0.3, '#cfe6f7'], [0.42, '#6faa6a'], [0.6, '#3d7a48'], [0.72, '#d9bd7c'], [0.86, '#a85a35'], [1, '#3a1f1c']]); ctx.fillRect(0, 0, vw, vh);
+  }
+  /* nevoa que cobre o que ainda esta bloqueado (um degrade por quadro) */
+  yl = (forestOpen() ? sc.bnd[1] : sc.bnd[0]) - sy;
+  if (yl > -40) { g = lg(0, yl - 140, 0, yl + 30, [[0, 'rgba(176,170,206,.46)'], [1, 'rgba(176,170,206,0)']]); ctx.fillStyle = g; ctx.fillRect(0, 0, vw, Math.min(vh, yl + 30)); }
+  /* trilha: trecho aberto aceso, trecho a frente apagado e tracejado, bloqueado com nevoa */
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (i = 0; i < MAPN.length - 1; i++) {
-    open = mapOpen(i + 1) && !(fx && mapAv < 0.98 && i === 0);
-    ctx.beginPath();
-    for (k = 0; k <= 24; k++) { p = mapBez(i, k / 24); if (k) ctx.lineTo(p.x, p.y - mapScroll); else ctx.moveTo(p.x, p.y - mapScroll); }
-    ctx.setLineDash([14, 12]); ctx.lineWidth = 11; ctx.strokeStyle = 'rgba(30,40,60,.28)'; ctx.stroke();
-    ctx.lineWidth = 6; ctx.strokeStyle = open ? '#fff3c4' : 'rgba(255,255,255,.4)'; ctx.stroke();
-    ctx.setLineDash([]);
+    if (sc.ys[i] - sy < -60 || sc.ys[i + 1] - sy > vh + 60) continue;
+    open = mapOpen(i + 1); lf = open ? 1 : 0;
+    if (fx && i === 0) lf = clampN(mapAv, 0, 1);
+    if (lf < 1) { mapTrace(i, lf, 1, sy); ctx.setLineDash([]); ctx.lineWidth = 36; ctx.strokeStyle = 'rgba(30,26,50,.3)'; ctx.stroke(); ctx.setLineDash([9, 13]); ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.stroke(); ctx.setLineDash([]); }
+    if (lf > 0) {
+      mapTrace(i, 0, lf, sy); ctx.lineWidth = 34; ctx.strokeStyle = 'rgba(255,214,120,.3)'; ctx.stroke();
+      ctx.setLineDash([10, 10]); ctx.lineDashOffset = -uiT * 16; ctx.lineWidth = 4; ctx.strokeStyle = '#fff3c4'; ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
+    }
   }
-  /* efeito de liberacao: brilhos subindo pela trilha ate onde o avatar chegou */
+  /* tochas acesas: brilho tremulo e chama */
+  for (i = 0; i < sc.torches.length; i++) {
+    p = sc.torches[i]; y = p[1] - sy; if (y < -40 || y > vh + 40) continue;
+    ph = Math.sin(uiT * 9 + i * 2.1);
+    mapGlow(p[0], y - 2, 24 + 3 * ph, 0.5); ctx.beginPath(); ctx.moveTo(p[0] - 3.4, y + 2); ctx.quadraticCurveTo(p[0] - 4, y - 7 - ph * 1.5, p[0] + ph, y - 12 - ph * 2); ctx.quadraticCurveTo(p[0] + 4, y - 7, p[0] + 3.4, y + 2); ctx.closePath();
+    ctx.fillStyle = '#ff8a1f'; ctx.fill(); circ(p[0], y - 1, 2, '#ffe28a');
+  }
+  /* nevoa animada sobre os trechos bloqueados */
+  sp = mapFogSp();
+  if (sp) for (i = 0; i < MAPN.length - 1; i++) {
+    if (mapOpen(i + 1) || sc.ys[i] - sy < -80 || sc.ys[i + 1] - sy > vh + 80) continue;
+    for (k = 0; k < 6; k++) {
+      p = mapBez(i, (k + 0.5) / 6); ctx.globalAlpha = 0.6 + 0.25 * Math.sin(uiT * 0.8 + k * 1.9 + i);
+      ctx.drawImage(sp.c, p.x - 70 + Math.sin(uiT * 0.4 + k * 2.3) * 18, p.y - sy - 36, 140, 72);
+    }
+    ctx.globalAlpha = 1;
+  }
+  /* efeito de liberacao: brilhos subindo pela trilha e fogos no mapa da floresta */
   if (fx) {
     for (k = 0; k < 10; k++) {
       a = mapAv * (k + 1) / 10; if (a <= 0) continue;
       p = mapBez(0, Math.min(1, a)); pr = 0.5 + 0.5 * Math.sin(fx.t * 9 + k * 1.7);
-      ctx.globalAlpha = 0.35 + 0.65 * pr; circ(p.x + Math.sin(k * 2.3) * 8, p.y - mapScroll - pr * 6, 3 + 2 * pr, '#fff3c4'); ctx.globalAlpha = 1;
-    }
-    if (fx.t > 1.4) {
-      p = mapNodeXY(1); a = (fx.t - 1.4) % 1;
-      ctx.globalAlpha = 1 - a; ctx.strokeStyle = '#fff3c4'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(p.x, p.y, MAP_R + 4 + a * 40, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.globalAlpha = 0.35 + 0.65 * pr; circ(p.x + Math.sin(k * 2.3) * 8, p.y - sy - pr * 6, 3 + 2 * pr, '#fff3c4'); ctx.globalAlpha = 1;
     }
   }
-  /* nos */
+  /* nos: medalhoes */
+  cur = Math.round(mapAv);
   for (i = 0; i < MAPN.length; i++) {
-    n = MAPN[i]; p = mapNodeXY(i); if (p.y < -80 || p.y > vh + 80) continue;
+    p = mapNodeXY(i); if (p.y < -90 || p.y > vh + 100) continue;
     open = mapOpen(i); sh = mapShake > 0 && !open ? Math.sin(mapShake * 50) * 4 : 0;
-    ctx.globalAlpha = 1;
-    circ(p.x + sh, p.y + 5, MAP_R, 'rgba(20,30,50,.3)');
-    circ(p.x + sh, p.y, MAP_R, open ? (i === 0 ? '#bcd8f2' : '#7bc46a') : '#8896a3', '#ffffff', 4);
-    if (open) mapIcon(i, p.x, p.y, 1.1);
-    else { ctx.globalAlpha = 0.45; mapIcon(i, p.x + sh, p.y, 1.1); ctx.globalAlpha = 1; lockIcon(p.x + sh, p.y + 2, 1.5); }
-    txt(n.name, p.x, p.y + MAP_R + 18, 20, open ? '#ffffff' : '#dfe6ec');
-    if (!open) txt('em breve', p.x, p.y + MAP_R + 38, 14, '#ffe9a8');
+    ph = i === cur && open ? 1 + 0.035 * Math.sin(uiT * 3.2) : 1;
+    if (i === cur && open) { mapGlow(p.x, p.y, 92 + 8 * Math.sin(uiT * 3.2), 0.55 + 0.2 * Math.sin(uiT * 3.2)); circ(p.x, p.y, 50 + 3 * (0.5 + 0.5 * Math.sin(uiT * 3.2)), null, 'rgba(255,236,160,' + (0.5 + 0.3 * Math.sin(uiT * 3.2)) + ')', 3); }
+    sp = mapNodeSp(i, open ? (i < cur ? 'D' : 'O') : 'L');
+    if (sp) { ctx.save(); ctx.translate(p.x + sh, p.y); ctx.scale(ph, ph); ctx.drawImage(sp.c, sp.x0, sp.y0, sp.w, sp.h); ctx.restore(); }
+    else { circ(p.x + sh, p.y, 44, open ? '#7a4d27' : '#6d7683', '#1e1008', 3); mapIcon(i, p.x + sh, p.y, 1); txt(MAPN[i].name, p.x + sh, p.y + 63, 16, '#fff3d6'); if (!open) lockIcon(p.x + sh, p.y + 2, 1.5); }
   }
-  /* avatar do jogador na fase atual (ou a caminho da proxima) */
-  q = mapAvXY(mapAv); p = { x: q.x, y: q.y - mapScroll - MAP_R - 22 + Math.sin(uiT * 4) * 3 };
-  if (mapAv === Math.round(mapAv)) { q = mapNodeXY(Math.round(mapAv)); p = { x: q.x, y: q.y - MAP_R - 24 + Math.sin(uiT * 4) * 3 }; }
-  circ(p.x, p.y + 30, 9, 'rgba(20,30,50,.3)');
-  flame(p.x, p.y, 0.42);
-  /* topo: titulo e botao de voltar */
-  txt('Escolha o mapa', vw / 2, sT + 34, Math.min(26, (vw - 220) / 7), '#ffffff');
+  /* fogos ao liberar a floresta */
+  if (fx && fx.t > 1.4) {
+    p = mapNodeXY(1); a = fx.t - 1.4;
+    mapGlow(p.x, p.y, 110, 0.5 * Math.max(0, 1 - a / 1.6));
+    for (k = 0; k < 14; k++) {
+      ph = (a + (k % 2) * 0.35) % 1.3; q = ph / 1.3; i = k / 14 * TAU + k * 0.4;
+      ctx.globalAlpha = 1 - q; circ(p.x + Math.cos(i) * (24 + 76 * q), p.y + Math.sin(i) * (24 + 76 * q) + 70 * q * q, 3.2 * (1 - q * 0.5), ['#fff3c4', '#ffb74d', '#ff7043', '#a5d6a7'][k % 4]);
+    }
+    ctx.globalAlpha = 1 - (a % 1); ctx.strokeStyle = '#fff3c4'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(p.x, p.y, 50 + (a % 1) * 40, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  /* avatar: chama com pulo leve e rastro de faiscas quando anda entre fases */
+  mov = mapAv !== Math.round(mapAv);
+  q = mapAvXY(mapAv); hop = mov ? Math.abs(Math.sin(uiT * 10)) * 9 : Math.sin(uiT * 4) * 3;
+  if (mov) p = { x: q.x, y: q.y - sy - 16 - hop, gy: q.y - sy + 8 };
+  else { q = mapNodeXY(Math.round(mapAv)); p = { x: q.x, y: q.y - 46 - 22 - hop, gy: q.y - 46 - 2 }; }
+  if (mov) {
+    for (k = 0; k < mapSpk.length; k++) if (!mapSpk[k].on) { mapSpk[k] = { on: true, x: p.x + (Math.random() - 0.5) * 10, y: p.y + 14, t: 0, m: 0.5 + 0.4 * Math.random(), vx: (Math.random() - 0.5) * 30, vy: 10 + 20 * Math.random() }; break; }
+  }
+  while (mapSpk.length < 8) mapSpk.push({ on: false });
+  for (k = 0; k < mapSpk.length; k++) {
+    c = mapSpk[k]; if (!c.on) continue;
+    c.t += dt; if (c.t >= c.m) { c.on = false; continue; }
+    /* as faiscas ficam no mundo: acompanham a rolagem */
+    c.x += c.vx * dt; c.y += c.vy * dt; a = c.t / c.m;
+    ctx.globalAlpha = 1 - a; circ(c.x, c.y, 3 * (1 - a * 0.6), a < 0.4 ? '#ffd54f' : '#ff8a1f');
+  }
+  ctx.globalAlpha = 1;
+  ell(p.x, p.gy, 11 - Math.max(0, hop) * 0.4, 3.4, 0, 'rgba(20,20,40,.3)');
+  mapGlow(p.x, p.y, 34, 0.55); flame(p.x, p.y, 0.42);
+  ell(p.x - 3.4, p.y + 6.5, 1.5, 2.1, 0, '#3b1208'); ell(p.x + 3.4, p.y + 6.5, 1.5, 2.1, 0, '#3b1208');
+  /* particulas ambientes (total pequeno): nuvens, flocos, vagalumes, fumaca */
+  sp = mapCloudSp();
+  if (sp) for (i = 0; i < 3; i++) {
+    y = sc.H * [0.2, 0.5, 0.78][i] - sy * 1.15; if (y < -40 || y > vh + 40) continue;
+    ctx.drawImage(sp.c, ((i * 211 + uiT * [7, 10, 5][i]) % (vw + 300)) - 150, y - 26, 128 * [1.2, 1.5, 1][i], 52 * [1.2, 1.5, 1][i]);
+  }
+  ctx.fillStyle = '#ffffff';
+  for (i = 0; i < 7; i++) {
+    y = sc.bnd[0] + ((i * 83 + uiT * (20 + i * 3)) % (sc.H - sc.bnd[0])) - sy; if (y < -4 || y > vh) continue;
+    ctx.globalAlpha = 0.85; ctx.fillRect((i * 97.3 + Math.sin(uiT * 0.8 + i) * 14 + vw) % vw, y, 2.4, 2.4);
+  }
+  for (i = 0; i < 7; i++) {
+    a = Math.max(0, Math.sin(uiT * 2 + i * 2.3)); y = sc.bnd[1] + ((i * 0.61) % 1) * (sc.bnd[0] - sc.bnd[1]) + Math.cos(uiT * 0.9 + i) * 10 - sy; if (y < -10 || y > vh + 10) continue;
+    k = vw * (0.1 + 0.8 * ((i * 0.37) % 1)) + Math.sin(uiT * 0.7 + i) * 14;
+    ctx.globalAlpha = 0.25 * a; circ(k, y, 5, '#d8ff6a'); ctx.globalAlpha = 0.3 + 0.7 * a; circ(k, y, 1.7, '#f2ffb0');
+  }
+  if (sc.volc) for (i = 0; i < 5; i++) {
+    a = (uiT * 0.35 + i * 0.2) % 1; y = sc.volc.y - sc.volc.s * 1.15 - a * 80 - sy; if (y < -30 || y > vh + 30) continue;
+    ctx.globalAlpha = 0.4 * (1 - a); circ(sc.volc.x + Math.sin(uiT + i * 2) * 8 + a * 16, y, 6 + a * 16, '#6b5a60');
+  }
+  ctx.globalAlpha = 1;
+  /* cabecalho: sombra, faixa 'Mapa' e voltar; setas indicam que ha mais mapa para rolar */
+  sp = mapHeadSp(); if (sp) ctx.drawImage(sp.c, 0, 0, sp.w, sp.h);
+  if (mapScroll < mapMax() - 24) {
+    a = 0.45 + 0.35 * Math.sin(uiT * 3); y = sT + 72 + Math.sin(uiT * 3) * 3; ctx.globalAlpha = a; ctx.strokeStyle = '#fff3d6'; ctx.lineWidth = 3.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(vw / 2 - 9, y + 5); ctx.lineTo(vw / 2, y - 3); ctx.lineTo(vw / 2 + 9, y + 5); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  if (mapScroll > 24) {
+    a = 0.3 + 0.25 * Math.sin(uiT * 3 + 1); y = vh - sB - 20 - Math.sin(uiT * 3 + 1) * 2; ctx.globalAlpha = a; ctx.strokeStyle = '#3b1208'; ctx.lineWidth = 3.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(vw / 2 - 9, y - 5); ctx.lineTo(vw / 2, y + 3); ctx.lineTo(vw / 2 + 9, y - 5); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  k = Math.max(64, Math.min(180, vw - 2 * 130)); sp = mapRibbonSp(k);
+  if (sp) ctx.drawImage(sp.c, vw / 2 + sp.x0, sT + 34 + sp.y0, sp.w, sp.h); else txt('Mapa', vw / 2, sT + 34, 22, '#ffffff');
   var L = uiButtons();
   for (i = 0; i < L.length; i++) drawBtn(L[i]);
 }
