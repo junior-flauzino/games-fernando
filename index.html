@@ -15,18 +15,16 @@ html,body{margin:0;height:100%;overflow:hidden;background:#cfd9e2;touch-action:n
 html,body{position:fixed;left:0;top:0;width:100%}
 canvas{display:block;position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;touch-action:none;-webkit-touch-callout:none}
 #safe{position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
-#rst{position:fixed;right:calc(10px + env(safe-area-inset-right,0px));bottom:calc(46px + env(safe-area-inset-bottom,0px));min-width:44px;min-height:44px;padding:8px 16px;-webkit-appearance:none;touch-action:manipulation;border:0;border-radius:12px;background:#ff7043;color:#fff;font-weight:700;font-size:13px;box-shadow:0 3px 0 #b23c17;cursor:pointer;opacity:.92;z-index:3}
 #modal{position:fixed;left:0;top:0;right:0;bottom:0;display:none;align-items:center;justify-content:center;background:rgba(20,30,45,.6);z-index:5}
 #box{background:#f4f8fc;border-radius:16px;padding:22px 26px;text-align:center;box-shadow:0 6px 0 #9db3c8;max-width:300px}
 #box p{margin:0 0 16px;font-size:17px;color:#23364a;font-weight:600}
-#box button{margin:0 6px;padding:9px 20px;border:0;border-radius:10px;font-weight:700;font-size:15px;cursor:pointer}
+#box button{margin:0 6px;min-height:44px;padding:9px 20px;border:0;border-radius:10px;font-weight:700;font-size:15px;cursor:pointer}
 #sim{background:#e53935;color:#fff}#nao{background:#cfd8dc;color:#333}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="safe"></div>
-<button id="rst">Reiniciar</button>
 <div id="modal"><div id="box"><p>Apagar todo o progresso e recomeçar?</p><button id="sim">Sim, reiniciar</button><button id="nao">Cancelar</button></div></div>
 <script>
 (function () {
@@ -388,7 +386,7 @@ function travel(toForest) {
 function inCamp(x, y, m) { var g = GEO[x > FSPLIT ? 1 : 0]; return x > g.CX0 - m && x < g.CX1 + m && y > g.CY0 - m && y < g.CY1 + m; }
 function dist2(ax, ay, bx, by) { return (ax - bx) * (ax - bx) + (ay - by) * (ay - by); }
 function addText(x, y, s, col, size) { texts.push({ x: x, y: y, s: s, col: col || '#fff', size: size || 18, t: 0 }); }
-var sT = 0, sB = 0;
+var sT = 0, sB = 0, sR = 0;
 function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 2);
   var vv = window.visualViewport;
@@ -396,7 +394,7 @@ function resize() {
   cv.style.width = vw + 'px'; cv.style.height = vh + 'px';
   cv.width = Math.floor(vw * dpr); cv.height = Math.floor(vh * dpr);
   var sp = document.getElementById('safe'), cs = sp && getComputedStyle(sp);
-  sT = cs ? parseFloat(cs.paddingTop) || 0 : 0; sB = cs ? parseFloat(cs.paddingBottom) || 0 : 0;
+  sT = cs ? parseFloat(cs.paddingTop) || 0 : 0; sB = cs ? parseFloat(cs.paddingBottom) || 0 : 0; sR = cs ? parseFloat(cs.paddingRight) || 0 : 0;
   Z = vh > vw ? Math.max(0.7, Math.min(1.5, vw / 480)) : Math.max(0.7, Math.min(1.5, Math.min(vw, vh) / 560));
   initFlakes();
 }
@@ -2878,6 +2876,7 @@ function drawHUD() {
     txt('Você desmaiou!', vw / 2, bay + 17, 22, '#ffffff'); txt('Voltando ao acampamento...', vw / 2, bay + 36, 12, '#ffe0e0');
   }
   ctx.restore();
+  drawBtn(uiButtons()[0]);
   rr(-10, vh - 36 - sB, vw + 20, 46 + sB, 0, SC.f ? '#2e7d32' : '#1f78d8'); ctx.fillStyle = SC.f ? '#7bc46a' : '#58a8f5'; ctx.fillRect(0, vh - 36 - sB, vw, 3);
   txt(SC.title, vw / 2, vh - 17 - sB, 20, '#ffffff');
   if (joy.on) {
@@ -2934,12 +2933,114 @@ function draw() {
   drawHUD();
 }
 
+
+/* ---------- telas: menu, mapa e jogo ---------- */
+var GAME_NAME = 'Brasa Selvagem';
+var screen = 'menu', uiT = 0, uiPress = null, uiProg = false;
+/* ha progresso quando o save guardado tem algo alem do inicio (dinheiro, melhorias, armas ou floresta) */
+function hasProgress() {
+  try {
+    var raw = localStorage.getItem(KEY), d = raw && JSON.parse(raw), k, f;
+    if (!d || d.v !== 3) return false;
+    if ((+d.money || 0) > 0 || (+d.eq || 0) > 0 || (+d.psold || 0) > 0) return true;
+    for (k in d.lv || {}) if (k !== 'w0' && k !== 'w6' && +d.lv[k] > 0) return true;
+    f = d.f;
+    if (f && ((+f.money || 0) > 0 || (+f.psold || 0) > 0)) return true;
+    for (k in (f && f.lv) || {}) if (k !== 'w0' && k !== 'w6' && +f.lv[k] > 0) return true;
+  } catch (e) {}
+  return false;
+}
+function setScreen(n) {
+  screen = n; uiPress = null; joy.on = false; keys = {};
+  if (n === 'menu') uiProg = hasProgress();
+}
+function forestOpen() { return SCS[0].lv.forest > 0; }
+/* botoes da tela atual (coordenadas de tela, em px). Todos com no minimo 44px de altura */
+function uiButtons() {
+  var L = [], bw = Math.min(280, vw - 60), bx = (vw - bw) / 2, y;
+  if (screen === 'game') {
+    L.push({ id: 'map', x: vw - 56 - sR, y: sT + 12, w: 44, h: 44, small: true });
+  } else if (screen === 'menu') {
+    y = Math.round(vh * 0.5);
+    L.push({ id: 'start', x: bx, y: y, w: bw, h: 58, label: 'Start', main: true });
+    if (uiProg) L.push({ id: 'cont', x: bx, y: y + 74, w: bw, h: 58, label: 'Continuar' });
+    L.push({ id: 'reset', x: (vw - 170) / 2, y: vh - sB - 70, w: 170, h: 44, label: 'Apagar progresso', small: true });
+  } else if (screen === 'map') {
+    y = Math.round(vh * 0.3);
+    L.push({ id: 'tundra', x: bx, y: y, w: bw, h: 64, label: 'Tundra', main: true });
+    L.push({ id: 'floresta', x: bx, y: y + 80, w: bw, h: 64, label: forestOpen() ? 'Floresta' : 'Floresta (bloqueada)', off: !forestOpen() });
+    L.push({ id: 'back', x: (vw - 150) / 2, y: vh - sB - 70, w: 150, h: 44, label: 'Voltar', small: true });
+  }
+  return L;
+}
+function uiHit(x, y) {
+  var L = uiButtons(), i, b;
+  for (i = L.length - 1; i >= 0; i--) { b = L[i]; if (!b.off && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b.id; }
+  return null;
+}
+function enterScene(i) {
+  if (curSc !== i) travel(i === 1);
+  setScreen('game');
+}
+function uiAct(id) {
+  if (id === 'start') setScreen('map');
+  else if (id === 'cont') setScreen('game');
+  else if (id === 'reset') modal.style.display = 'flex';
+  else if (id === 'tundra') enterScene(0);
+  else if (id === 'floresta') { if (forestOpen()) enterScene(1); }
+  else if (id === 'back') setScreen('menu');
+  else if (id === 'map') { save(); setScreen('map'); }
+}
+function flame(x, y, s) {
+  var f = 1 + Math.sin(uiT * 7) * 0.04;
+  ctx.save(); ctx.translate(x, y); ctx.scale(s * f, s * f);
+  ctx.beginPath(); ctx.moveTo(0, -46); ctx.quadraticCurveTo(30, -14, 26, 12); ctx.quadraticCurveTo(22, 36, 0, 38);
+  ctx.quadraticCurveTo(-22, 36, -26, 12); ctx.quadraticCurveTo(-28, -6, -10, -20); ctx.quadraticCurveTo(-8, -4, 0, -46);
+  ctx.closePath(); ctx.fillStyle = '#ff7043'; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, -10); ctx.quadraticCurveTo(15, 8, 11, 22); ctx.quadraticCurveTo(7, 32, 0, 32);
+  ctx.quadraticCurveTo(-12, 30, -11, 18); ctx.quadraticCurveTo(-10, 8, 0, -10); ctx.closePath(); ctx.fillStyle = '#ffd54f'; ctx.fill();
+  ctx.restore();
+}
+function drawBtn(b) {
+  var pr = uiPress === b.id, fill = b.off ? '#8896a3' : (b.main ? '#ff7043' : (b.small ? 'rgba(25,45,75,.62)' : '#1f78d8'));
+  var dy = pr ? 3 : 0;
+  if (!b.small && !b.off) rr(b.x, b.y + 4, b.w, b.h, 16, b.main ? '#b23c17' : '#14508f');
+  rr(b.x, b.y + dy, b.w, b.h, b.small ? 12 : 16, fill, b.small ? 'rgba(255,255,255,.5)' : '#ffffff', b.small ? 1.5 : 3);
+  if (b.id === 'map') {
+    var cx = b.x + b.w / 2, cy = b.y + b.h / 2 + dy, k;
+    ctx.fillStyle = '#ffffff';
+    for (k = -1; k <= 1; k++) { rrPath(cx - 11, cy + k * 7 - 2, 22, 4, 2); ctx.fill(); }
+  } else txt(b.label, b.x + b.w / 2, b.y + b.h / 2 + dy, b.small ? 15 : 24, b.off ? '#dfe6ec' : '#ffffff');
+}
+function drawScreen() {
+  var g, i, L, ty, ts;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g = ctx.createLinearGradient(0, 0, 0, vh); g.addColorStop(0, '#1f78d8'); g.addColorStop(1, '#cfe6f7');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, vw, vh);
+  for (i = 0; i < 24; i++) {
+    ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath();
+    ctx.arc((i * 137.5 + Math.sin(uiT * 0.6 + i) * 14) % vw, (i * 71 + uiT * (16 + i % 5 * 6)) % vh, 2 + i % 3, 0, TAU); ctx.fill();
+  }
+  ts = Math.min(52, (vw - 40) / 8.6);
+  if (screen === 'menu') {
+    ty = Math.round(vh * 0.2);
+    flame(vw / 2, ty, 1.1);
+    txt(GAME_NAME, vw / 2, ty + 78, ts, '#fff3c4');
+    txt('Cace, grelhe e venda!', vw / 2, ty + 78 + ts * 0.8, 16, '#ffffff', 'center', false);
+  } else if (screen === 'map') {
+    txt('Escolha o mapa', vw / 2, sT + Math.round(vh * 0.14), Math.min(34, ts), '#fff3c4');
+  }
+  L = uiButtons();
+  for (i = 0; i < L.length; i++) drawBtn(L[i]);
+}
+
 /* ---------- entrada e ciclo ---------- */
 var touchUI = ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0;
 var last = 0;
 function frame(ts) {
   var dt = Math.min(0.05, (ts - last) / 1000 || 0); last = ts;
-  update(dt); draw();
+  uiT += dt;
+  if (screen === 'game') { update(dt); draw(); } else drawScreen();
   requestAnimationFrame(frame);
 }
 window.addEventListener('keydown', function (e) {
@@ -2948,12 +3049,18 @@ window.addEventListener('keydown', function (e) {
 });
 window.addEventListener('keyup', function (e) { keys[String(e.key).toLowerCase()] = false; });
 window.addEventListener('blur', function () { keys = {}; joy.on = false; });
-cv.addEventListener('pointerdown', function (e) {
+cv.addEventListener('pointerdown', function (e) { ptrDown(e); });
+function ptrDown(e) {
+  var h = uiHit(e.clientX, e.clientY);
+  if (h || screen !== 'game') { uiPress = h; return; }
   joy.on = true; joy.id = e.pointerId; joy.ox = joy.cx = e.clientX; joy.oy = joy.cy = e.clientY;
   try { cv.setPointerCapture(e.pointerId); } catch (x) {}
-});
+}
 cv.addEventListener('pointermove', function (e) { if (joy.on && e.pointerId === joy.id) { joy.cx = e.clientX; joy.cy = e.clientY; } });
-function endPtr(e) { if (e.pointerId === joy.id) joy.on = false; }
+function endPtr(e) {
+  if (uiPress) { var p = uiPress; uiPress = null; if (e.type === 'pointerup' && uiHit(e.clientX, e.clientY) === p) uiAct(p); return; }
+  if (e.pointerId === joy.id) joy.on = false;
+}
 cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', function () { setTimeout(resize, 150); });
@@ -2964,7 +3071,6 @@ window.addEventListener('pagehide', function () { save(); joy.on = false; keys =
 window.addEventListener('beforeunload', save);
 document.addEventListener('visibilitychange', function () { if (document.hidden) save(); });
 var modal = document.getElementById('modal');
-document.getElementById('rst').addEventListener('click', function () { modal.style.display = 'flex'; });
 document.getElementById('nao').addEventListener('click', function () { modal.style.display = 'none'; });
 document.getElementById('sim').addEventListener('click', function () {
   resetting = true;
@@ -2972,7 +3078,7 @@ document.getElementById('sim').addEventListener('click', function () {
   location.reload();
 });
 
-resize(); initWorld(); makeBears(); load();
+resize(); initWorld(); makeBears(); load(); uiProg = hasProgress();
 stashFields(); bindScene(curSc);
 P.hp = pHpMax(); for (var hi0 = 0; hi0 < HUNTERS.length; hi0++) HUNTERS[hi0].hp = hHpMax();
 snowTex = bakeSnow(); campTex = bakeCamp();
@@ -2980,6 +3086,7 @@ cam.x = px(P.x, P.y); cam.y = py(P.x, P.y) - 20;
 window.__dbg = { ctxAlpha: function () { return ctx.globalAlpha; }, subm: subm, updSub: updSub, drawBear: drawBear, rawOk: rawOk, rawPick: rawPick, rawCounts: rawCounts, typeShort: typeShort, pickBear: pickBear, depositRaw: depositRaw, hitBear: hitBear, updBears: updBears, updShots: updShots, update: update, draw: draw, mapHasGun: mapHasGun, padOn: padOn, pDmg: pDmg, cookSlots: cookSlots, cookT: cookT, grillMax: grillMax, SLOT_STEP: SLOT_STEP, zoneHas: zoneHas, tigerBody: tigerBody, setWeapon: setWeapon, padMode: padMode, needs: needs, qMax: qMax, flowMul: flowMul, mtype: mtype, VAL: VAL, owned: owned, bestW: bestW, nHunters: nHunters, serve: serve, STEAKP: STEAKP, ARSEGS: ARSEGS, ENTER: ENTER, LEAVE: LEAVE, SLOT0: SLOT0, slotPos: slotPos, spCache: spCache, flies: flies, hunterZone: hunterZone, STY_HS: STY_HS, UNLOAD: UNLOAD, HUNTERS: HUNTERS, WEAPONS: WEAPONS, CASHIER: CASHIER, CASHIER2: CASHIER2, hasCash2: hasCash2, typeLimit: typeLimit, typeCounts: typeCounts, pickRaw: pickRaw, unlockedTypes: unlockedTypes, WANT_MAX: WANT_MAX, updGrill: updGrill, spawnCustomer: spawnCustomer, shots: shots, RSELL: RCOUNTER, USE_S: USE_S, BEAR_MIN: BEAR_MIN, aliveZ: aliveZ, hunterOn: hunterOn, hCap: hCap, curW: curW, padLock: padLock, hint: function () { return hintSell; }, G: G, P: P, HUNTER: HUNTER, cam: cam, bears: bears, meats: meats, queue: queue, customers: customers, PADS: PADS, ZONES: ZONES, ALLSEGS: ALLSEGS, COLS: COLS, rdist: rdist, freeAt: freeAt, pushOut: pushOut, RGRILL: RGRILL, RDESK: RDESK, RCOUNTER: RCOUNTER, USE_D: USE_D, PAD_H: PAD_H, DWELL: DWELL, BT: BT, inCamp: inCamp, hurt: hurt, shk: shk, pHpMax: pHpMax, hHpMax: hHpMax, spCount: function () { return spCount; }, spCache: spCache, statics2: statics, customers2: customers, banner: function () { return banner; }, GATES: GATES, SEGS: SEGS, statics: statics,
   SCN: SCN, GEO: GEO, SCS: SCS, switchTo: switchTo, bindScene: bindScene, stashFields: stashFields, mkLv: mkLv, curSc: function () { return curSc; }, VALnow: function () { return VAL; }, CUSTF: CUSTF, zoneSc: zoneSc, FOX: FOX, FOY: FOY, hDmg: hDmg, drawLeaves: drawLeaves, pickWant: pickWant, needsX: needs, fc: function () { return fcampTex; }, KEY: KEY,
   inForest: inForest, travel: travel, pSpeedNow: pSpeedNow, applyWeb: applyWeb, webs: webs, inSwamp: inSwamp, load: load, FSPAWN: FSPAWN, fstatics: fstatics, updPads: updPads, pSpeed: pSpeed,
+  screen: function () { return screen; }, setScreen: setScreen, uiButtons: uiButtons, uiHit: uiHit, uiAct: uiAct, ptrDown: ptrDown, endPtr: endPtr, hasProgress: hasProgress, drawScreen: drawScreen, GAME_NAME: GAME_NAME, modal: modal,
   update: update, draw: draw, frame: frame, save: save, keys: keys, joy: joy, navTarget: navTarget, capMax: capMax, cost: cost, zoneOpen: zoneOpen,
   consts: { WW: WW, WH: WH, CX0: CX0, CY0: CY0, CX1: CX1, CY1: CY1, STOCK_MAX: STOCK_MAX, GRILL_MAX: GRILL_MAX, FENCE_T: FENCE_T },
   tut: function () { return tut; } };
