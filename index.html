@@ -821,12 +821,12 @@ function regen(o, dt, mx) {
   if (inCamp(o.x, o.y, 0)) o.hp = Math.min(mx, o.hp + mx * 0.4 * dt);
   else if (o.cmb > 3) o.hp = Math.min(mx, o.hp + mx * 0.03 * dt);
 }
-var aliveZ = [0, 0, 0, 0, 0, 0, 0], BT_SLOW = 0.75, SURF_D = 300;
+var aliveZ = [0, 0, 0, 0, 0, 0, 0], BT_SLOW = 0.75, SURF_D = 150;
 /* jacare do pantano: fica submerso (so os olhos) ate o jogador chegar perto, ser atacado ou estar cacando */
 function subm(b) { return !!BT[b.type].croc && b.up < 0.5; }
 function updSub(b, dt) {
   var want = b.tgt || b.hit > 0 || b.wind > 0 || b.dash > 0 || (P.down <= 0 && dist2(P.x, P.y, b.x, b.y) < SURF_D * SURF_D);
-  b.up = want ? Math.min(1, b.up + dt * 3) : Math.max(0, b.up - dt * 1.5);
+  b.up = want ? Math.min(1, b.up + dt * 3) : Math.max(0, b.up - dt / 1.5);
 }
 function updBears(dt) {
   var i, hi;
@@ -2209,7 +2209,8 @@ function bearSp(type, ib, fr, hit) {
 }
 function drawBear(b) {
   var d = BT[b.type], X = px(b.x, b.y), Y = py(b.x, b.y), hx = Math.cos(b.ang), hy = Math.sin(b.ang);
-  if (d.croc && b.up < 0.5) { drawEyes(b, d, X, Y, hx, hy); return; }
+  if (d.croc && b.up < 1) drawEyes(b, d, X, Y, hx, hy, 1 - b.up);
+  if (d.croc && b.up < 0.02) return;
   var ib = ((Math.round(b.ang / (TAU / 12)) % 12) + 12) % 12;
   var fr = b.mv ? 1 + Math.floor((((b.ph / TAU) % 1) + 1) % 1 * 6) % 6 : 0;
   var sp = bearSp(b.type, ib, fr, b.hit > 0 ? 1 : 0), k = b.wind > 0 ? 1 - b.wind / (d.pounce ? 0.5 : (b.webAim ? 0.55 : 0.42)) : 0, dk = b.dash > 0 ? 1 : 0;
@@ -2219,7 +2220,7 @@ function drawBear(b) {
     var ec = b.slw > 0 ? FXC.slow : (b.bld > 0 ? FXC.bleed : FXC.poison);
     ctx.globalAlpha = 0.28 + 0.14 * Math.sin(time * 9); ctx.fillStyle = ec; ctx.beginPath(); ctx.ellipse(X, Y + 2, d.L * 1.1 + 6, d.L * 0.62 + 3, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
   }
-  if (d.croc && b.up < 1) ctx.globalAlpha = 0.5 + b.up * 0.5;
+  if (d.croc && b.up < 1) ctx.globalAlpha = b.up;
   if (sp) {
     var sx = d.pounce ? 1 + 0.07 * k + 0.1 * dk : 1 + 0.05 * k, sy = d.pounce ? 1 - 0.14 * k - 0.07 * dk : 1 + 0.12 * k;
     if (dk) oy -= 6;
@@ -2238,15 +2239,16 @@ function drawBear(b) {
     ctx.globalAlpha = 1;
   }
 }
-function drawEyes(b, d, X, Y, hx, hy) {
+function drawEyes(b, d, X, Y, hx, hy, m) {
   var k = (time * 0.9 + b.ph0) % 1, rx = 14 + k * 16, bob = Math.sin(time * 2 + b.ph0) * 0.6, i, q;
-  ctx.lineWidth = 1.6; ctx.globalAlpha = 0.5 * (1 - k); ctx.strokeStyle = '#d9f5ea'; ctx.beginPath(); ctx.ellipse(X, Y + 2, rx, rx * 0.5, 0, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
+  ctx.lineWidth = 1.6; ctx.globalAlpha = 0.5 * (1 - k) * m; ctx.strokeStyle = '#d9f5ea'; ctx.beginPath(); ctx.ellipse(X, Y + 2, rx, rx * 0.5, 0, 0, TAU); ctx.stroke(); ctx.globalAlpha = m;
   ctx.fillStyle = 'rgba(8,30,24,.55)'; ctx.beginPath(); ctx.ellipse(X, Y + 2, 11, 5.5, 0, 0, TAU); ctx.fill();
   for (i = -1; i <= 1; i += 2) {
     q = p3(b.x + hx * d.L * 1.25 - hy * 4.2 * i, b.y + hy * d.L * 1.25 + hx * 4.2 * i, 2);
     ctx.fillStyle = '#2c5a2a'; ctx.beginPath(); ctx.ellipse(q[0], q[1] + bob, 3.6, 2.6, 0, 0, TAU); ctx.fill();
     circ(q[0], q[1] - 0.6 + bob, 1.7, '#ffe14d'); ctx.fillStyle = '#111'; ctx.fillRect(q[0] - 0.4, q[1] - 1.8 + bob, 0.9, 2.4);
   }
+  ctx.globalAlpha = 1;
 }
 function drawBearBar(b) {
   if (subm(b)) return;
@@ -2970,7 +2972,7 @@ stashFields(); bindScene(curSc);
 P.hp = pHpMax(); for (var hi0 = 0; hi0 < HUNTERS.length; hi0++) HUNTERS[hi0].hp = hHpMax();
 snowTex = bakeSnow(); campTex = bakeCamp();
 cam.x = px(P.x, P.y); cam.y = py(P.x, P.y) - 20;
-window.__dbg = { rawOk: rawOk, rawPick: rawPick, rawCounts: rawCounts, typeShort: typeShort, pickBear: pickBear, depositRaw: depositRaw, hitBear: hitBear, updBears: updBears, updShots: updShots, update: update, draw: draw, mapHasGun: mapHasGun, padOn: padOn, pDmg: pDmg, cookSlots: cookSlots, cookT: cookT, grillMax: grillMax, SLOT_STEP: SLOT_STEP, zoneHas: zoneHas, tigerBody: tigerBody, setWeapon: setWeapon, padMode: padMode, needs: needs, qMax: qMax, flowMul: flowMul, mtype: mtype, VAL: VAL, owned: owned, bestW: bestW, nHunters: nHunters, serve: serve, STEAKP: STEAKP, ARSEGS: ARSEGS, ENTER: ENTER, LEAVE: LEAVE, SLOT0: SLOT0, slotPos: slotPos, spCache: spCache, flies: flies, hunterZone: hunterZone, STY_HS: STY_HS, UNLOAD: UNLOAD, HUNTERS: HUNTERS, WEAPONS: WEAPONS, CASHIER: CASHIER, CASHIER2: CASHIER2, hasCash2: hasCash2, typeLimit: typeLimit, typeCounts: typeCounts, pickRaw: pickRaw, unlockedTypes: unlockedTypes, WANT_MAX: WANT_MAX, updGrill: updGrill, spawnCustomer: spawnCustomer, shots: shots, RSELL: RCOUNTER, USE_S: USE_S, BEAR_MIN: BEAR_MIN, aliveZ: aliveZ, hunterOn: hunterOn, hCap: hCap, curW: curW, padLock: padLock, hint: function () { return hintSell; }, G: G, P: P, HUNTER: HUNTER, cam: cam, bears: bears, meats: meats, queue: queue, customers: customers, PADS: PADS, ZONES: ZONES, ALLSEGS: ALLSEGS, COLS: COLS, rdist: rdist, freeAt: freeAt, pushOut: pushOut, RGRILL: RGRILL, RDESK: RDESK, RCOUNTER: RCOUNTER, USE_D: USE_D, PAD_H: PAD_H, DWELL: DWELL, BT: BT, inCamp: inCamp, hurt: hurt, shk: shk, pHpMax: pHpMax, hHpMax: hHpMax, spCount: function () { return spCount; }, spCache: spCache, statics2: statics, customers2: customers, banner: function () { return banner; }, GATES: GATES, SEGS: SEGS, statics: statics,
+window.__dbg = { ctxAlpha: function () { return ctx.globalAlpha; }, subm: subm, updSub: updSub, drawBear: drawBear, rawOk: rawOk, rawPick: rawPick, rawCounts: rawCounts, typeShort: typeShort, pickBear: pickBear, depositRaw: depositRaw, hitBear: hitBear, updBears: updBears, updShots: updShots, update: update, draw: draw, mapHasGun: mapHasGun, padOn: padOn, pDmg: pDmg, cookSlots: cookSlots, cookT: cookT, grillMax: grillMax, SLOT_STEP: SLOT_STEP, zoneHas: zoneHas, tigerBody: tigerBody, setWeapon: setWeapon, padMode: padMode, needs: needs, qMax: qMax, flowMul: flowMul, mtype: mtype, VAL: VAL, owned: owned, bestW: bestW, nHunters: nHunters, serve: serve, STEAKP: STEAKP, ARSEGS: ARSEGS, ENTER: ENTER, LEAVE: LEAVE, SLOT0: SLOT0, slotPos: slotPos, spCache: spCache, flies: flies, hunterZone: hunterZone, STY_HS: STY_HS, UNLOAD: UNLOAD, HUNTERS: HUNTERS, WEAPONS: WEAPONS, CASHIER: CASHIER, CASHIER2: CASHIER2, hasCash2: hasCash2, typeLimit: typeLimit, typeCounts: typeCounts, pickRaw: pickRaw, unlockedTypes: unlockedTypes, WANT_MAX: WANT_MAX, updGrill: updGrill, spawnCustomer: spawnCustomer, shots: shots, RSELL: RCOUNTER, USE_S: USE_S, BEAR_MIN: BEAR_MIN, aliveZ: aliveZ, hunterOn: hunterOn, hCap: hCap, curW: curW, padLock: padLock, hint: function () { return hintSell; }, G: G, P: P, HUNTER: HUNTER, cam: cam, bears: bears, meats: meats, queue: queue, customers: customers, PADS: PADS, ZONES: ZONES, ALLSEGS: ALLSEGS, COLS: COLS, rdist: rdist, freeAt: freeAt, pushOut: pushOut, RGRILL: RGRILL, RDESK: RDESK, RCOUNTER: RCOUNTER, USE_D: USE_D, PAD_H: PAD_H, DWELL: DWELL, BT: BT, inCamp: inCamp, hurt: hurt, shk: shk, pHpMax: pHpMax, hHpMax: hHpMax, spCount: function () { return spCount; }, spCache: spCache, statics2: statics, customers2: customers, banner: function () { return banner; }, GATES: GATES, SEGS: SEGS, statics: statics,
   SCN: SCN, GEO: GEO, SCS: SCS, switchTo: switchTo, bindScene: bindScene, stashFields: stashFields, mkLv: mkLv, curSc: function () { return curSc; }, VALnow: function () { return VAL; }, CUSTF: CUSTF, zoneSc: zoneSc, FOX: FOX, FOY: FOY, hDmg: hDmg, drawLeaves: drawLeaves, pickWant: pickWant, needsX: needs, fc: function () { return fcampTex; }, KEY: KEY,
   inForest: inForest, travel: travel, pSpeedNow: pSpeedNow, applyWeb: applyWeb, webs: webs, inSwamp: inSwamp, load: load, FSPAWN: FSPAWN, fstatics: fstatics, updPads: updPads, pSpeed: pSpeed,
   update: update, draw: draw, frame: frame, save: save, keys: keys, joy: joy, navTarget: navTarget, capMax: capMax, cost: cost, zoneOpen: zoneOpen,
