@@ -165,7 +165,6 @@ var PADS = [
   add({ id: 'z4', name: 'Área Panteras', max: 1, base: 1000, mul: 1, x: 620, y: 460 });
   add({ id: 'z5', name: 'Área Jacarés', max: 1, base: 3000, mul: 1, x: 1040, y: 910 });
   add({ id: 'z6', name: 'Área Aranhas', max: 1, base: 5000, mul: 1, x: 1040, y: 1250 });
-  add({ id: 'back', name: 'Voltar ao Acampamento', max: 1, base: 0, mul: 1, kind: 't', x: 1040, y: 1080 });
   var wp = [[450, 1170], [625, 1170], [800, 1170], [450, 1345], [625, 1345], [800, 1345]];
   for (i = 0; i < NW; i++) add({ id: 'w' + (NW + i), name: WEAPONS[NW + i].name, max: 1, base: WEAPONS[NW + i].price, mul: 1, kind: 'w', wi: NW + i, x: wp[i][0], y: wp[i][1] });
 })();
@@ -248,7 +247,6 @@ function bestW(sc) { var f = (sc === undefined ? (inForest() ? 1 : 0) : sc) * NW
 function setWeapon(i) { var f = i >= NW ? NW : 0; for (var k = f; k <= i; k++) G.lv['w' + k] = 1; if (f) G.eqF = i; else G.eq = i; }
 function eqI() { return inForest() ? G.eqF : G.eq; }
 function cost(p) {
-  if (p.kind === 't') return 0;
   if (p.kind === 'w') return WEAPONS[p.wi].price;
   return Math.round(p.base * Math.pow(p.mul, G.lv[p.id])) * (p.mult || 1);
 }
@@ -305,7 +303,6 @@ function needs(p) {
   return o;
 }
 function padLock(p) {
-  if (p.kind === 't') return '';
   if (p.kind === 'w' && G.lv[p.id] > 0) return '';
   if (p.kind !== 'w' && G.lv[p.id] >= p.max) return '';
   var o = needs(p);
@@ -313,8 +310,6 @@ function padLock(p) {
 }
 function padMode(p) {
   var lv = G.lv[p.id];
-  if (p.kind === 't') return 'go';
-  if (p.id === 'forest' && lv >= p.max) return 'go';
   if (p.kind === 'w') { if (lv > 0) return eqI() !== p.wi ? 'equip' : ''; return padLock(p) ? '' : 'buy'; }
   if (lv >= p.max) return '';
   return padLock(p) ? '' : 'buy';
@@ -690,6 +685,7 @@ function load() {
     G.lv.w6 = 1; G.eqF = NW;
     stashFields();
     if (G.money > 0 || G.lv.cap + G.lv.dmg + G.lv.spd + G.lv.hunter + G.lv.cashier + G.lv.z2 + G.lv.z3 + G.lv.hp + G.eq > 0) tut = 6;
+    if (d.ph === 1) forestSeen = true;
     if (G.lv.forest > 0 && d.ph === 1) { P.x = FSPAWN.x; P.y = FSPAWN.y; P.lx = P.x; P.ly = P.y; switchTo(1); }
   } catch (e) {}
 }
@@ -1245,10 +1241,6 @@ function updPads(dt) {
     if (P.dwId === cur.id) P.dw += dt; else { P.dwId = cur.id; P.dw = dt; }
   } else { P.dw = 0; P.dwId = ''; }
   if (!cur) return;
-  if (mode === 'go') {
-    if (P.dw >= EQ_DWELL + 0.3) travel(cur.id === 'forest');
-    return;
-  }
   if (mode === 'equip') {
     if (P.dw >= EQ_DWELL) {
       if (cur.wi >= NW) G.eqF = cur.wi; else G.eq = cur.wi;
@@ -1270,12 +1262,15 @@ function updPads(dt) {
   if (paid < c - 0.001) save();
   if (paid >= c - 0.001) {
     G.lv[cur.id]++; G.paid[cur.id] = 0;
+    var bought = cur.id;
     if (cur.id === 'hp') P.hp = pHpMax();
     if (cur.kind === 'w') { if (cur.wi >= NW) G.eqF = cur.wi; else G.eq = cur.wi; }
     addText(cur.x, cur.y, cur.name + '!', '#fff59d', 22);
     for (var k = 0; k < 10; k++) fxs.push({ x: cur.x + rnd(-30, 30), y: cur.y + rnd(-30, 30), t: -k * 0.04 });
     P.dw = 0; P.dwId = '';
     save();
+    /* Trilha da Floresta: volta ao mapa, onde a trilha se abre */
+    if (bought === 'forest') { setScreen('map'); mapUnlockFx(); }
   }
 }
 
@@ -2381,9 +2376,6 @@ function padIcon(id, X, Y, F) {
   } else if (id === 'forest') {
     rr(X - 2.5, Y + 2, 5, 11, 1.5, '#6d4a28', '#3e2a16', 1);
     circ(X - 6, Y - 1, 8, '#2e7d32', '#1b4d20', 1.2); circ(X + 6, Y - 1, 8, '#2e7d32', '#1b4d20', 1.2); circ(X, Y - 7, 9.5, '#43a047', '#1b4d20', 1.2); circ(X - 2, Y - 9, 4, '#7cc57e');
-  } else if (id === 'back') {
-    ctx.beginPath(); ctx.moveTo(X - 13, Y + 10); ctx.lineTo(X, Y - 11); ctx.lineTo(X + 13, Y + 10); ctx.closePath(); ctx.fillStyle = '#d9822b'; ctx.fill(); ctx.strokeStyle = '#7a430f'; ctx.lineWidth = 1.4; ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(X - 4, Y + 10); ctx.lineTo(X, Y + 1); ctx.lineTo(X + 4, Y + 10); ctx.closePath(); ctx.fillStyle = '#5a3210'; ctx.fill();
   } else if (id === 'z2') bearIcon(X, Y + 1, 10.5, '#f5f9fd', '#ffffff', false);
   else if (id === 'z4') bearIcon(X, Y + 2, 11.5, '#2a2a33', '#6a6a7a', false);
   else if (id === 'z5') bearIcon(X, Y + 2, 11.5, '#448a38', '#7bc66a', false);
@@ -2404,7 +2396,7 @@ function drawPadFlat(p) {
   }
   if (on) { gtr(p.x, p.y, 0); ctx.strokeStyle = 'rgba(255,255,255,' + (0.45 + 0.3 * Math.sin(time * 8)) + ')'; ctx.lineWidth = 4; rrPath(-h - 4, -h - 4, h * 2 + 8, h * 2 + 8, 15); ctx.stroke(); ctx.restore(); }
   if (s.mode !== '' && P.dwId === p.id && P.dw > 0.03) {
-    var fp = Math.min(1, P.dw / (s.mode === 'equip' ? EQ_DWELL : (s.mode === 'go' ? EQ_DWELL + 0.3 : DWELL)));
+    var fp = Math.min(1, P.dw / (s.mode === 'equip' ? EQ_DWELL : DWELL));
     gtr(p.x, p.y, 0); ctx.lineCap = 'round';
     ctx.strokeStyle = 'rgba(20,40,70,.4)'; ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(0, 0, 46, 0, TAU); ctx.stroke();
     ctx.strokeStyle = fp >= 1 ? '#6df08a' : '#ffd54f'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(0, 0, 46, -Math.PI / 2, -Math.PI / 2 + TAU * fp); ctx.stroke();
@@ -2435,9 +2427,7 @@ function drawPadTop(p) {
   } else if (s.w) {
     if (s.max) pill(X, Y + 4, 66, '#d99a1c', 'EQUIPADA');
     else if (s.owned) pill(X, Y + 4, 62, '#2e9e4a', 'EQUIPAR');
-  } else if (p.id === 'forest' && s.max) pill(X, Y + 4, 112, '#2e9e4a', 'IR PARA A FLORESTA');
-  else if (p.kind === 't') pill(X, Y + 4, 66, '#2e9e4a', 'VOLTAR');
-  else if (s.max) pill(X, Y + 4, 44, '#2e9e4a', 'MÁX');
+  } else if (s.max) pill(X, Y + 4, 44, '#2e9e4a', 'MÁX');
   if (!s.locked && s.mode === 'buy') {
     var v = Math.max(0, Math.ceil(c - paid)), str = String(v), w = 28 + str.length * 9;
     rr(X - w / 2, Y + 4, w, 20, 10, '#ffffff', 'rgba(40,60,90,.4)', 1);
@@ -2951,10 +2941,97 @@ function hasProgress() {
   return false;
 }
 function setScreen(n) {
-  screen = n; uiPress = null; joy.on = false; keys = {};
+  screen = n; uiPress = null; mapDrag = null; joy.on = false; keys = {};
   if (n === 'menu') uiProg = hasProgress();
+  if (n === 'map') openMap();
 }
-function forestOpen() { return SCS[0].lv.forest > 0; }
+/* floresta liberada: Trilha comprada na tundra OU ja esteve na floresta (save em ph 1, ou progresso no slot dela) */
+var forestSeen = false;
+function forestProgress() {
+  var f = SCS[1], k;
+  if (f.money > 0 || f.psold > 0) return true;
+  for (k in f.lv) if (k !== 'w0' && k !== 'w6' && f.lv[k] > 0) return true;
+  return false;
+}
+function forestOpen() { return SCS[0].lv.forest > 0 || forestSeen || curSc === 1 || forestProgress(); }
+
+/* ---------- mapa em trilha (vertical, rolavel) ---------- */
+var MAPN = [
+  { id: 'tundra', name: 'Tundra', sc: 0 },
+  { id: 'floresta', name: 'Floresta', sc: 1 },
+  { id: 'deserto', name: 'Deserto', soon: true },
+  { id: 'vulcao', name: 'Vulcão', soon: true }
+];
+var MAP_STEP = 250, MAP_R = 36, MAP_DRAG = 10;
+var mapScroll = 0, mapVel = 0, mapDrag = null, mapFx = null, mapAv = 0, mapShake = 0;
+function mapH() { return sT + 130 + MAP_STEP * (MAPN.length - 1) + 110 + sB; }
+function mapMax() { return Math.max(0, mapH() - vh); }
+function mapClamp() { mapScroll = Math.max(0, Math.min(mapMax(), mapScroll)); }
+/* posicao de um no no mundo do mapa (a tundra fica embaixo e a trilha sobe) */
+function mapPos(i) {
+  var a = Math.min(vw * 0.24, 110);
+  return { x: vw / 2 + [-0.7, 0.8, -0.8, 0.7][i % 4] * a, y: mapH() - sB - 110 - i * MAP_STEP };
+}
+/* posicao do no na tela */
+function mapNodeXY(i) { var p = mapPos(i); return { x: p.x, y: p.y - mapScroll }; }
+function mapBez(i, t) {
+  var a = mapPos(i), b = mapPos(i + 1), m = MAP_STEP * 0.55, u = 1 - t;
+  var y1 = a.y - m, y2 = b.y + m;
+  return { x: u * u * u * a.x + 3 * u * u * t * a.x + 3 * u * t * t * b.x + t * t * t * b.x,
+    y: u * u * u * a.y + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * b.y };
+}
+function mapAvXY(f) {
+  var i = Math.max(0, Math.min(MAPN.length - 2, Math.floor(f))), p = mapBez(i, Math.min(1, f - i));
+  return { x: p.x, y: p.y };
+}
+function mapNodeAt(x, y) {
+  var i, p, r = MAP_R + 6;
+  for (i = MAPN.length - 1; i >= 0; i--) { p = mapNodeXY(i); if ((x - p.x) * (x - p.x) + (y - p.y) * (y - p.y) <= r * r) return i; }
+  return -1;
+}
+function mapOpen(i) { return i === 0 || (i === 1 && forestOpen()); }
+function mapCenter(f) { var p = mapAvXY(f); mapScroll = p.y - vh / 2; mapClamp(); }
+function openMap() { mapVel = 0; mapDrag = null; mapFx = null; mapAv = curSc; mapCenter(mapAv); }
+function mapUnlockFx() { mapFx = { t: 0 }; mapAv = 0; mapVel = 0; mapCenter(0.5); }
+function updMap(dt) {
+  if (mapFx) {
+    mapFx.t += dt;
+    var k = Math.max(0, Math.min(1, (mapFx.t - 0.5) / 1.1));
+    mapAv = k * k * (3 - 2 * k);
+    if (!mapDrag) { var p = mapAvXY(mapAv); mapScroll += (p.y - vh / 2 - mapScroll) * Math.min(1, dt * 4); }
+    if (mapFx.t > 3) { mapFx = null; mapAv = 1; }
+  }
+  if (mapShake > 0) mapShake -= dt;
+  if (!mapDrag && mapVel) {
+    mapScroll += mapVel * dt; mapVel *= Math.exp(-4 * dt);
+    if (Math.abs(mapVel) < 8) mapVel = 0;
+    if (mapScroll < 0 || mapScroll > mapMax()) mapVel = 0;
+  }
+  mapClamp();
+}
+function mapTap(i) {
+  if (i < 0) return;
+  if (!mapOpen(i)) { mapShake = 0.4; return; }
+  enterScene(MAPN[i].sc);
+}
+function mapMove(e) {
+  var d = mapDrag, dy, dtm;
+  if (!d || e.pointerId !== d.id) return;
+  if (!d.moved && Math.sqrt(Math.pow(e.clientX - d.x0, 2) + Math.pow(e.clientY - d.y0, 2)) > MAP_DRAG) d.moved = true;
+  if (!d.moved) return;
+  dy = e.clientY - d.y; d.y = e.clientY; mapScroll -= dy; mapClamp(); mapVel = 0;
+  dtm = ((e.timeStamp || 0) - d.t) / 1000; d.t = e.timeStamp || 0;
+  if (dtm > 0.001) d.v = d.v * 0.5 + (-dy / dtm) * 0.5;
+  d.last = d.t;
+}
+function mapUp(e) {
+  var d = mapDrag;
+  if (!d || e.pointerId !== d.id) return false;
+  mapDrag = null;
+  if (!d.moved) { if (e.type === 'pointerup') mapTap(mapNodeAt(e.clientX, e.clientY)); return true; }
+  mapVel = e.type === 'pointerup' && ((e.timeStamp || 0) - d.last) / 1000 < 0.12 ? Math.max(-2500, Math.min(2500, d.v)) : 0;
+  return true;
+}
 /* botoes da tela atual (coordenadas de tela, em px). Todos com no minimo 44px de altura */
 function uiButtons() {
   var L = [], bw = Math.min(280, vw - 60), bx = (vw - bw) / 2, y;
@@ -2966,10 +3043,7 @@ function uiButtons() {
     if (uiProg) L.push({ id: 'cont', x: bx, y: y + 74, w: bw, h: 58, label: 'Continuar' });
     L.push({ id: 'reset', x: (vw - 170) / 2, y: vh - sB - 70, w: 170, h: 44, label: 'Apagar progresso', small: true });
   } else if (screen === 'map') {
-    y = Math.round(vh * 0.3);
-    L.push({ id: 'tundra', x: bx, y: y, w: bw, h: 64, label: 'Tundra', main: true });
-    L.push({ id: 'floresta', x: bx, y: y + 80, w: bw, h: 64, label: forestOpen() ? 'Floresta' : 'Floresta (bloqueada)', off: !forestOpen() });
-    L.push({ id: 'back', x: (vw - 150) / 2, y: vh - sB - 70, w: 150, h: 44, label: 'Voltar', small: true });
+    L.push({ id: 'back', x: 12, y: sT + 12, w: 96, h: 44, label: 'Voltar', small: true });
   }
   return L;
 }
@@ -2986,9 +3060,7 @@ function uiAct(id) {
   if (id === 'start') setScreen('map');
   else if (id === 'cont') setScreen('game');
   else if (id === 'reset') modal.style.display = 'flex';
-  else if (id === 'tundra') enterScene(0);
-  else if (id === 'floresta') { if (forestOpen()) enterScene(1); }
-  else if (id === 'back') setScreen('menu');
+  else if (id === 'back') { save(); setScreen('menu'); }
   else if (id === 'map') { save(); setScreen('map'); }
 }
 function flame(x, y, s) {
@@ -3012,8 +3084,77 @@ function drawBtn(b) {
     for (k = -1; k <= 1; k++) { rrPath(cx - 11, cy + k * 7 - 2, 22, 4, 2); ctx.fill(); }
   } else txt(b.label, b.x + b.w / 2, b.y + b.h / 2 + dy, b.small ? 15 : 24, b.off ? '#dfe6ec' : '#ffffff');
 }
+function mapIcon(i, x, y, s) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  if (i === 0) {
+    poly([-16, 10, -4, -12, 4, -2, 9, -9, 18, 10], '#ffffff', '#6f8fb3', 1.6);
+    poly([-4, -12, -9, -3, -4, -5, 0, -2, 4, -2], '#bcd8f2');
+  } else if (i === 1) {
+    rr(-2.5, 4, 5, 9, 1.5, '#6d4a28');
+    poly([-13, 6, 0, -14, 13, 6], '#2e9e4a', '#1b4d20', 1.5); poly([-10, -2, 0, -18, 10, -2], '#43a047', '#1b4d20', 1.5);
+  } else if (i === 2) {
+    circ(0, 0, 12, '#ffcc55', '#a87400', 1.5);
+    poly([-14, 12, -6, 2, 0, 12, 7, 4, 14, 12], '#d9a441', '#8a5b00', 1.2);
+  } else {
+    poly([-15, 12, -5, -8, 5, -8, 15, 12], '#6a3b30', '#2c1410', 1.5);
+    poly([-5, -8, 0, -14, 5, -8], '#ff7043');
+  }
+  ctx.restore();
+}
+function drawMap() {
+  var g, i, k, n, p, q, a, pr, open, fx = mapFx, sh, cs = ['#e8f2fb', '#2e6b3a', '#d8b26a', '#4a2320'];
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g = ctx.createLinearGradient(0, mapH() - mapScroll, 0, -mapScroll);
+  g.addColorStop(0, '#dcecf8'); g.addColorStop(0.3, '#cfe6f7'); g.addColorStop(0.42, '#6faa6a'); g.addColorStop(0.6, '#3d7a48');
+  g.addColorStop(0.72, '#d9bd7c'); g.addColorStop(0.86, '#a85a35'); g.addColorStop(1, '#3a1f1c');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, vw, vh);
+  /* trilha tracejada: caminho aberto em claro, caminho bloqueado em cinza */
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (i = 0; i < MAPN.length - 1; i++) {
+    open = mapOpen(i + 1) && !(fx && mapAv < 0.98 && i === 0);
+    ctx.beginPath();
+    for (k = 0; k <= 24; k++) { p = mapBez(i, k / 24); if (k) ctx.lineTo(p.x, p.y - mapScroll); else ctx.moveTo(p.x, p.y - mapScroll); }
+    ctx.setLineDash([14, 12]); ctx.lineWidth = 11; ctx.strokeStyle = 'rgba(30,40,60,.28)'; ctx.stroke();
+    ctx.lineWidth = 6; ctx.strokeStyle = open ? '#fff3c4' : 'rgba(255,255,255,.4)'; ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  /* efeito de liberacao: brilhos subindo pela trilha ate onde o avatar chegou */
+  if (fx) {
+    for (k = 0; k < 10; k++) {
+      a = mapAv * (k + 1) / 10; if (a <= 0) continue;
+      p = mapBez(0, Math.min(1, a)); pr = 0.5 + 0.5 * Math.sin(fx.t * 9 + k * 1.7);
+      ctx.globalAlpha = 0.35 + 0.65 * pr; circ(p.x + Math.sin(k * 2.3) * 8, p.y - mapScroll - pr * 6, 3 + 2 * pr, '#fff3c4'); ctx.globalAlpha = 1;
+    }
+    if (fx.t > 1.4) {
+      p = mapNodeXY(1); a = (fx.t - 1.4) % 1;
+      ctx.globalAlpha = 1 - a; ctx.strokeStyle = '#fff3c4'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(p.x, p.y, MAP_R + 4 + a * 40, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
+    }
+  }
+  /* nos */
+  for (i = 0; i < MAPN.length; i++) {
+    n = MAPN[i]; p = mapNodeXY(i); if (p.y < -80 || p.y > vh + 80) continue;
+    open = mapOpen(i); sh = mapShake > 0 && !open ? Math.sin(mapShake * 50) * 4 : 0;
+    ctx.globalAlpha = 1;
+    circ(p.x + sh, p.y + 5, MAP_R, 'rgba(20,30,50,.3)');
+    circ(p.x + sh, p.y, MAP_R, open ? (i === 0 ? '#bcd8f2' : '#7bc46a') : '#8896a3', '#ffffff', 4);
+    if (open) mapIcon(i, p.x, p.y, 1.1);
+    else { ctx.globalAlpha = 0.45; mapIcon(i, p.x + sh, p.y, 1.1); ctx.globalAlpha = 1; lockIcon(p.x + sh, p.y + 2, 1.5); }
+    txt(n.name, p.x, p.y + MAP_R + 18, 20, open ? '#ffffff' : '#dfe6ec');
+    if (!open) txt('em breve', p.x, p.y + MAP_R + 38, 14, '#ffe9a8');
+  }
+  /* avatar do jogador na fase atual (ou a caminho da proxima) */
+  q = mapAvXY(mapAv); p = { x: q.x, y: q.y - mapScroll - MAP_R - 22 + Math.sin(uiT * 4) * 3 };
+  if (mapAv === Math.round(mapAv)) { q = mapNodeXY(Math.round(mapAv)); p = { x: q.x, y: q.y - MAP_R - 24 + Math.sin(uiT * 4) * 3 }; }
+  circ(p.x, p.y + 30, 9, 'rgba(20,30,50,.3)');
+  flame(p.x, p.y, 0.42);
+  /* topo: titulo e botao de voltar */
+  txt('Escolha o mapa', vw / 2, sT + 34, Math.min(26, (vw - 220) / 7), '#ffffff');
+  var L = uiButtons();
+  for (i = 0; i < L.length; i++) drawBtn(L[i]);
+}
 function drawScreen() {
   var g, i, L, ty, ts;
+  if (screen === 'map') { drawMap(); return; }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   g = ctx.createLinearGradient(0, 0, 0, vh); g.addColorStop(0, '#1f78d8'); g.addColorStop(1, '#cfe6f7');
   ctx.fillStyle = g; ctx.fillRect(0, 0, vw, vh);
@@ -3027,8 +3168,6 @@ function drawScreen() {
     flame(vw / 2, ty, 1.1);
     txt(GAME_NAME, vw / 2, ty + 78, ts, '#fff3c4');
     txt('Cace, grelhe e venda!', vw / 2, ty + 78 + ts * 0.8, 16, '#ffffff', 'center', false);
-  } else if (screen === 'map') {
-    txt('Escolha o mapa', vw / 2, sT + Math.round(vh * 0.14), Math.min(34, ts), '#fff3c4');
   }
   L = uiButtons();
   for (i = 0; i < L.length; i++) drawBtn(L[i]);
@@ -3040,6 +3179,7 @@ var last = 0;
 function frame(ts) {
   var dt = Math.min(0.05, (ts - last) / 1000 || 0); last = ts;
   uiT += dt;
+  if (screen === 'map') updMap(dt);
   if (screen === 'game') { update(dt); draw(); } else drawScreen();
   requestAnimationFrame(frame);
 }
@@ -3052,12 +3192,20 @@ window.addEventListener('blur', function () { keys = {}; joy.on = false; });
 cv.addEventListener('pointerdown', function (e) { ptrDown(e); });
 function ptrDown(e) {
   var h = uiHit(e.clientX, e.clientY);
-  if (h || screen !== 'game') { uiPress = h; return; }
+  if (h || screen !== 'game') {
+    uiPress = h;
+    if (!h && screen === 'map' && !mapDrag) {
+      mapDrag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, y: e.clientY, t: e.timeStamp || 0, last: e.timeStamp || 0, v: 0, moved: false }; mapVel = 0;
+      try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+    }
+    return;
+  }
   joy.on = true; joy.id = e.pointerId; joy.ox = joy.cx = e.clientX; joy.oy = joy.cy = e.clientY;
   try { cv.setPointerCapture(e.pointerId); } catch (x) {}
 }
-cv.addEventListener('pointermove', function (e) { if (joy.on && e.pointerId === joy.id) { joy.cx = e.clientX; joy.cy = e.clientY; } });
+cv.addEventListener('pointermove', function (e) { mapMove(e); if (joy.on && e.pointerId === joy.id) { joy.cx = e.clientX; joy.cy = e.clientY; } });
 function endPtr(e) {
+  if (mapUp(e)) return;
   if (uiPress) { var p = uiPress; uiPress = null; if (e.type === 'pointerup' && uiHit(e.clientX, e.clientY) === p) uiAct(p); return; }
   if (e.pointerId === joy.id) joy.on = false;
 }
@@ -3087,6 +3235,7 @@ window.__dbg = { ctxAlpha: function () { return ctx.globalAlpha; }, subm: subm, 
   SCN: SCN, GEO: GEO, SCS: SCS, switchTo: switchTo, bindScene: bindScene, stashFields: stashFields, mkLv: mkLv, curSc: function () { return curSc; }, VALnow: function () { return VAL; }, CUSTF: CUSTF, zoneSc: zoneSc, FOX: FOX, FOY: FOY, hDmg: hDmg, drawLeaves: drawLeaves, pickWant: pickWant, needsX: needs, fc: function () { return fcampTex; }, KEY: KEY,
   inForest: inForest, travel: travel, pSpeedNow: pSpeedNow, applyWeb: applyWeb, webs: webs, inSwamp: inSwamp, load: load, FSPAWN: FSPAWN, fstatics: fstatics, updPads: updPads, pSpeed: pSpeed,
   screen: function () { return screen; }, setScreen: setScreen, uiButtons: uiButtons, uiHit: uiHit, uiAct: uiAct, ptrDown: ptrDown, endPtr: endPtr, hasProgress: hasProgress, drawScreen: drawScreen, GAME_NAME: GAME_NAME, modal: modal,
+  mapNodeXY: mapNodeXY, mapNodeAt: mapNodeAt, mapOpen: mapOpen, forestOpen: forestOpen, updMap: updMap, drawMap: drawMap, mapState: function () { return { scroll: mapScroll, vel: mapVel, max: mapMax(), av: mapAv, fx: !!mapFx, drag: !!mapDrag, n: MAPN.length }; }, mapMove: mapMove, mapUp: mapUp, mapScrollTo: function (v) { mapScroll = v; mapClamp(); }, mapH: mapH,
   update: update, draw: draw, frame: frame, save: save, keys: keys, joy: joy, navTarget: navTarget, capMax: capMax, cost: cost, zoneOpen: zoneOpen,
   consts: { WW: WW, WH: WH, CX0: CX0, CY0: CY0, CX1: CX1, CY1: CY1, STOCK_MAX: STOCK_MAX, GRILL_MAX: GRILL_MAX, FENCE_T: FENCE_T },
   tut: function () { return tut; } };
