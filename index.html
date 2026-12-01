@@ -212,6 +212,13 @@ var STY_HS = [
   { key: 'H1', coat: '#8e44ad', hood: true, pack: true, axe: true, scarf: '#ecf0f1' },
   { key: 'H2', coat: '#1fa37a', hood: true, pack: true, axe: true, scarf: '#ff7043' }
 ];
+/* roupas da floresta: verde/caqui, chapeu de aba ou bone e lenco (sem capuz de pele branca) */
+var STY_PF = { key: 'PF', coat: '#5b7a3a', hat: 'wide', hatCol: '#a88a52', pack: true, axe: true, ring: true, scarf: '#d8c27a', hair: '#4a2f1c' };
+var STY_HSF = [
+  { key: 'HF0', coat: '#8a7a45', hat: 'wide', hatCol: '#6b5a30', pack: true, axe: true, scarf: '#c0392b', hair: '#3a2a1a' },
+  { key: 'HF1', coat: '#3f7a4a', hat: 'cap', hatCol: '#2a5a34', pack: true, axe: true, scarf: '#e0c060', hair: '#4a2f1c' },
+  { key: 'HF2', coat: '#6b8a3a', hat: 'wide', hatCol: '#8a6a3a', pack: true, axe: true, scarf: '#f0e6c8', hair: '#2e2014' }
+];
 var STY_COOK = { key: 'K', coat: '#f4f4f4', apron: true, hat: 'chef', spat: true, hair: '#4a3020' };
 var STY_CASH = { key: 'X', coat: '#2e9e5a', hat: 'cap', hatCol: '#1f7a43', hair: '#3a2a1a', serve: true };
 var CUST = [], CUSTF = [];     /* clientes: roupa de frio na tundra, roupa leve (bone, sem cachecol) na floresta */
@@ -1801,6 +1808,10 @@ function personBody(st, db, fr, hurtF) {
   } else if (st.hat === 'cap') {
     ctx.beginPath(); ctx.arc(hx, hy - 1.5, 9.3, Math.PI, 0); ctx.closePath(); ctx.fillStyle = st.hatCol; ctx.fill(); ctx.strokeStyle = ol; ctx.lineWidth = 1; ctx.stroke();
     ell(hx + sdx * 6, hy - 1.2, 6.5, 2.3, 0, st.hatCol, ol, 0.9);
+  } else if (st.hat === 'wide') {
+    ell(hx, hy - 3, 14, 5, 0, st.hatCol, ol, 1);
+    ctx.beginPath(); ctx.arc(hx, hy - 4, 8, Math.PI, 0); ctx.closePath(); ctx.fillStyle = mixc(st.hatCol, 0.12); ctx.fill(); ctx.strokeStyle = ol; ctx.lineWidth = 1; ctx.stroke();
+    rr(hx - 8, hy - 7, 16, 2.6, 1, mixc(st.hatCol, -0.3));
   }
   if (!st.axe && !st.spat && !st.serve) {
     var shx = X + sg * 11, shy = by0 - 21;
@@ -1847,7 +1858,7 @@ function drawPerson(o, st, carry) {
   if (!front) { if (pk) blit(pk, X, Y - bob); if (hasStack) stackDraw(bx, by0 - 24, carry, bob); }
   var shx = X + sg * 11, shy = by0 - 21, ol = '#1b2640';
   if (st.axe) {
-    var wi = o === P ? eqI() : 1, wt = WEAPONS[wi].type, swT = o.swT || 0.3, kk = o.swing > 0 ? 1 - o.swing / swT : -1;
+    var wi = o === P ? eqI() : (SC.f ? NW : 1), wt = WEAPONS[wi].type, swT = o.swT || 0.3, kk = o.swing > 0 ? 1 - o.swing / swT : -1;
     var hdx = shx + sg * 4, hdy = shy + 8, wang, wox = hdx, woy = hdy, a;
     seg(shx, shy, hdx, hdy, ol, 6.2); seg(shx, shy, hdx, hdy, st.coat, 4.4);
     if (wt === 'axe') {
@@ -1878,7 +1889,7 @@ function drawPerson(o, st, carry) {
 }
 function drawTrail(o) {
   if (!(o.swing > 0)) return;
-  var wi = o === P ? eqI() : 1, wt = WEAPONS[wi].type, swT = o.swT || 0.3;
+  var wi = o === P ? eqI() : (SC.f ? NW : 1), wt = WEAPONS[wi].type, swT = o.swT || 0.3;
   if (wt === 'bow' || wt === 'gun' || wt === 'blow') return;
   var th = Math.atan2(o.fy, o.fx), f = 1 - o.swing / swT, a0 = th - 1.15, a1 = a0 + 2.3 * Math.max(0.12, f), pts = [], a, R0 = wi === 5 || wi === 10 ? 46 : 36;
   if (wt === 'spear') {
@@ -2286,7 +2297,7 @@ function weaponIcon(idx, X, Y) {
   var long = idx === 2 || idx === 7 || idx === 4 || idx === 8 || idx === 11, flat = idx === 3 || idx === 9;
   weaponShape(idx, X + (flat ? (idx === 9 ? -14 : -9) : (long ? -17 : -12)), Y + (flat ? 0 : 11), flat ? 0 : -0.85, long ? 0.62 : (idx === 6 ? 0.8 : 0.9), -1);
 }
-function padIcon(id, X, Y) {
+function padIcon(id, X, Y, F) {
   if (id === 'cap') {
     rr(X - 9, Y - 10, 18, 20, 6, '#d9822b', '#7a430f', 1.3); rr(X - 9, Y - 10, 18, 9, 5, '#b86a1c', '#7a430f', 1.2);
     rr(X - 5, Y + 2, 10, 7, 3, '#eba557', '#7a430f', 1); circ(X, Y - 1, 1.8, '#ffe082');
@@ -2304,8 +2315,9 @@ function padIcon(id, X, Y) {
     ctx.fillStyle = '#2f8be0'; ctx.fill(); ctx.strokeStyle = '#14508f'; ctx.lineWidth = 1.4; ctx.stroke();
     rr(X - 7, Y + 7, 19, 3.5, 1.5, '#ffffff'); seg(X - 14, Y - 2, X - 9, Y - 2, '#ffffff', 2); seg(X - 15, Y + 3, X - 9, Y + 3, '#ffffff', 2);
   } else if (id === 'hunter' || id === 'hunter2' || id === 'hunter3') {
-    circ(X, Y, 12, '#fafcff', 'rgba(110,130,165,.7)', 1.2); circ(X, Y + 1, 7.4, '#ffd9b5', 'rgba(120,80,50,.4)', 0.8);
-    circ(X - 2.6, Y, 1.2, '#222'); circ(X + 2.6, Y, 1.2, '#222'); rr(X - 12, Y + 8, 24, 5, 2, STY_HS[id === 'hunter' ? 0 : (id === 'hunter2' ? 1 : 2)].coat);
+    if (F) { circ(X, Y + 3, 7, '#ffd9b5', 'rgba(120,80,50,.4)', 0.8); ell(X, Y - 3, 14, 5, 0, '#a88a52', '#3a2c14', 1.2); ctx.beginPath(); ctx.arc(X, Y - 4, 8, Math.PI, 0); ctx.closePath(); ctx.fillStyle = '#b89a62'; ctx.fill(); ctx.strokeStyle = '#3a2c14'; ctx.lineWidth = 1.2; ctx.stroke(); }
+    else { circ(X, Y, 12, '#fafcff', 'rgba(110,130,165,.7)', 1.2); circ(X, Y + 1, 7.4, '#ffd9b5', 'rgba(120,80,50,.4)', 0.8); }
+    circ(X - 2.6, Y, 1.2, '#222'); circ(X + 2.6, Y, 1.2, '#222'); rr(X - 12, Y + 8, 24, 5, 2, (F ? STY_HSF : STY_HS)[id === 'hunter' ? 0 : (id === 'hunter2' ? 1 : 2)].coat);
     if (id !== 'hunter') { circ(X + 11, Y - 11, 6.5, '#ffffff', '#23364a', 1.2); ctx.font = '800 9px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#23364a'; ctx.fillText(id === 'hunter2' ? '2' : '3', X + 11, Y - 10.5); }
   } else if (id === 'cashier') {
     circ(X, Y + 1, 9, '#ffd9b5', 'rgba(120,80,50,.4)', 0.8); circ(X - 3, Y, 1.2, '#222'); circ(X + 3, Y, 1.2, '#222');
@@ -2368,7 +2380,7 @@ function drawPadTop(p) {
   var s = padState(p), c = cost(p), paid = G.paid[p.id] || 0, X = px(p.x, p.y), Y = py(p.x, p.y), i, lines;
   if (s.locked) blit(getSp('lock', -18, -22, 36, 40, function () { lockIcon(0, 0, 1.1); }, SP), X, Y - 14);
   else if (s.w) blit(getSp('pi|w' + p.wi, -34, -36, 68, 68, function () { weaponIcon(p.wi, 0, 0); }, SP), X, Y - 14);
-  else blit(getSp('pi|' + p.id, -28, -30, 56, 56, function () { padIcon(p.id, 0, 0); }, SP), X, Y - 14);
+  else blit(getSp('pi|' + p.id + (p.sc ? 'F' : ''), -28, -30, 56, 56, function () { padIcon(p.id, 0, 0, p.sc); }, SP), X, Y - 14);
   if (s.locked) {
     lines = s.lockTxt.split('|');
     for (i = 0; i < lines.length && i < 3; i++) txt(lines[i], X, Y + 8 + i * 11, 10.5, i === 0 ? '#ffe9a8' : '#ffffff');
@@ -2665,8 +2677,8 @@ function drawDyn(e) {
     case 'c': drawPerson(e.o, e.o.sty, null); break;
     case 'k': drawPerson(e.o, STY_COOK, null); break;
     case 'x': drawPerson(e.o, STY_CASH, null); break;
-    case 'h': drawPerson(e.o, STY_HS[e.o.idx], e.o.carry); break;
-    case 'p': drawPerson(e.o, STY_P, e.o.carry); break;
+    case 'h': drawPerson(e.o, (SC.f ? STY_HSF : STY_HS)[e.o.idx], e.o.carry); break;
+    case 'p': drawPerson(e.o, SC.f ? STY_PF : STY_P, e.o.carry); break;
   }
 }
 function drawEntities() {
