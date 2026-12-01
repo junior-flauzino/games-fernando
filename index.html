@@ -6,10 +6,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Caça na Tundra">
+<meta name="apple-mobile-web-app-title" content="Brasa Selvagem">
 <meta name="theme-color" content="#1f78d8">
 <meta name="format-detection" content="telephone=no">
-<title>Caça na Tundra</title>
+<title>Brasa Selvagem</title>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#cfd9e2;touch-action:none;overscroll-behavior:none;font-family:system-ui,"Segoe UI",sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
 html,body{position:fixed;left:0;top:0;width:100%}
@@ -82,8 +82,8 @@ var WANT_MAX = [3, 2, 2, 1], QMAX_BASE = 8, VAL = [5, 14, 40, 70], WANT_BONUS = 
 /* cenarios: 0 tundra, 1 floresta. a2/a3 = ids das areas "2" e "3" (mesmas regras), VAL = valor das 4 carnes, st = deslocamento do desenho dos bifes,
    pMul/hHp/hDmg = escala de vida do jogador e de vida/dano dos cacadores (os animais da floresta sao bem mais fortes) */
 var SCN = [
-  { id: 0, f: false, VAL: VAL, a2: 'z2', a3: 'z3', n2: 'Área Polares', n3: 'Covil dos Tigres', st: 0, pMul: 1, hHp: 1, hDmg: 1, title: 'Caça na Tundra' },
-  { id: 1, f: true, VAL: [70, 110, 160, 220], a2: 'z4', a3: 'z5', n2: 'Área Panteras', n3: 'Área Jacarés', st: 4, pMul: 2.5, hHp: 4, hDmg: 7, title: 'Caça na Floresta' }
+  { id: 0, f: false, VAL: VAL, a2: 'z2', a3: 'z3', n2: 'Área Polares', n3: 'Covil dos Tigres', st: 0, pMul: 1, hHp: 1, hDmg: 1, title: 'Tundra' },
+  { id: 1, f: true, VAL: [70, 110, 160, 220], a2: 'z4', a3: 'z5', n2: 'Área Panteras', n3: 'Área Jacarés', st: 4, pMul: 2.5, hHp: 4, hDmg: 7, title: 'Floresta' }
 ];
 var SC = SCN[0], curSc = 0;
 var ZONES = [
