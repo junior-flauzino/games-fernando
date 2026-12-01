@@ -881,6 +881,11 @@ function updBears(dt) {
         b.wind = 0.5; b.mv = 0; b.webAim = false;
       } else if (dd2 > reach) {
         b.mv = 1; b.x += dx / dd2 * d.spd * sm * dt; b.y += dy / dd2 * d.spd * sm * dt; b.ph += dt * d.spd * sm * 0.16; b.vx = 0; b.vy = 0;
+      } else if (d.spider && b.cd > 0) {
+        /* aranha agil: espera o proximo ataque andando de lado em volta do alvo, sem sair do alcance da mordida */
+        b.t -= dt; if (b.t <= 0) { b.t = rnd(0.8, 1.4); b.sd = b.sd === 1 ? -1 : 1; }
+        var rr = (dd2 - reach * 0.8) * 4, sx = -dy / dd2 * (b.sd || 1) * d.spd * sm, sy = dx / dd2 * (b.sd || 1) * d.spd * sm;
+        b.mv = 1; b.x += (sx + dx / dd2 * rr) * dt; b.y += (sy + dy / dd2 * rr) * dt; b.ph += dt * d.spd * sm * 0.16; b.vx = 0; b.vy = 0;
       } else { b.mv = 0; if (b.cd <= 0) { b.wind = 0.42; b.webAim = false; } }
       b.x = clamp(b.x, Zn.x + 35, Zn.x + Zn.w - 35); b.y = clamp(b.y, Zn.y + 40, Zn.y + Zn.h - 35);
       continue;
